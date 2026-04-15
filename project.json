@@ -1,0 +1,24 @@
+{
+  "overview": "Mid Marks Management System for VEMU Institute of Technology (Autonomous). Role-based portal for HOD, Class Teachers, Subject Teachers, and Students to manage Mid-1 and Mid-2 internal marks with approval workflows, analytics dashboards, and report exports.",
+  "features": [
+    "Role-based login (HOD, Class Teacher, Subject Teacher, Student)",
+    "Excel-like marks entry with inline editing and validation",
+    "Mid-1 and Mid-2 marks with auto-calculation (80%/20% blend)",
+    "Approval workflow with locking (Submit → Approve/Reject)",
+    "HOD dashboard with Recharts bar and pie charts",
+    "Student read-only marks view",
+    "Reports with Excel and PDF export",
+    "Sidebar navigation with responsive mobile layout"
+  ],
+  "category": "education",
+  "tags": [
+    "education",
+    "academic",
+    "marks-management",
+    "rbac",
+    "dashboard",
+    "reports",
+    "university"
+  ],
+  "last_updated": "2026-04-14T18:01:11.158Z"
+}

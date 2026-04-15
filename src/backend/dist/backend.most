@@ -1,0 +1,123 @@
+// Version: 1.0.0
+type Data__791452850<K, V> =
+  {var count : Nat__490723111; kvs : [var ?(K, V)]};
+type DepartmentId__275990220 = Nat;
+type DepartmentId__450401884 = DepartmentId__275990220;
+type Department__900084054 =
+  {code : Text; id : DepartmentId__450401884; name : Text};
+type FacultyId__16087170 = FacultyId__677689694;
+type FacultyId__677689694 = Nat;
+type Faculty__130494707 =
+  {
+    createdAt : Timestamp__530483726;
+    department : Text;
+    email : Text;
+    employeeId : Text;
+    id : FacultyId__16087170;
+    name : Text;
+    phone : Text;
+    role : Text
+  };
+type Internal__8484328<K, V> =
+  {children : [var ?Node__46230540<K, V>]; data : Data__791452850<K, V>};
+type Leaf__809889148<K, V> = {data : Data__791452850<K, V>};
+type Map__158565046<K, V> = Map__297112838<K, V>;
+type Map__297112838<K, V> =
+  {var root : Node__46230540<K, V>; var size : Nat__490723111};
+type Map__605269027<K, V> = Map__158565046<K, V>;
+type MarksEntry__658942277 =
+  {
+    approvedBy : ?Principal;
+    assignmentMarks : Nat;
+    lockedAt : ?Timestamp__530483726;
+    midType : MidType__955542976;
+    questionMarks : Nat;
+    rejectionReason : ?Text;
+    studentId : StudentId__442378257;
+    subjectId : SubjectId__665492772;
+    submissionStatus : SubmissionStatus__124934916;
+    submittedBy : Principal;
+    total : Nat
+  };
+type MidType__955542976 = {#Mid1; #Mid2};
+type Nat__490723111 = Nat__920180692;
+type Nat__920180692 = Nat;
+type Node__46230540<K, V> =
+  {#internal : Internal__8484328<K, V>; #leaf : Leaf__809889148<K, V>};
+type StudentId__442378257 = StudentId__585118929;
+type StudentId__585118929 = Nat;
+type Student__577997385 =
+  {
+    departmentId : DepartmentId__450401884;
+    id : StudentId__442378257;
+    name : Text;
+    rollNumber : Text;
+    section : Text;
+    semester : Nat;
+    userId : Principal
+  };
+type SubjectId__402408784 = Nat;
+type SubjectId__665492772 = SubjectId__402408784;
+type Subject__454699240 =
+  {
+    code : Text;
+    departmentId : DepartmentId__450401884;
+    id : SubjectId__665492772;
+    maxMarks : Nat;
+    name : Text
+  };
+type SubmissionStatus__124934916 = {#Approved; #Draft; #Rejected; #Submitted};
+type Timestamp__301639476 = Int;
+type Timestamp__530483726 = Timestamp__301639476;
+type UserRole__1054455867 = {#admin; #guest; #user};
+type UserRole__802672235 = {#ClassTeacher; #HOD; #Student; #SubjectTeacher};
+type User__254377805 =
+  {
+    departmentId : ?DepartmentId__450401884;
+    name : Text;
+    principal : Principal;
+    role : UserRole__802672235;
+    username : Text
+  };
+actor {
+  stable accessControlState :
+    {
+      var adminAssigned : Bool;
+      userRoles : Map__605269027<Principal, UserRole__1054455867>
+    };
+  stable departments :
+    {
+      var root :
+        Node__46230540<DepartmentId__275990220, Department__900084054>;
+      var size : Nat__490723111
+    };
+  stable deptCounter : {var value : Nat};
+  stable faculty :
+    {
+      var root : Node__46230540<FacultyId__677689694, Faculty__130494707>;
+      var size : Nat__490723111
+    };
+  stable facultyCounter : {var value : Nat};
+  stable marksEntries :
+    {
+      var root : Node__46230540<Text, MarksEntry__658942277>;
+      var size : Nat__490723111
+    };
+  stable studentCounter : {var value : Nat};
+  stable students :
+    {
+      var root : Node__46230540<StudentId__585118929, Student__577997385>;
+      var size : Nat__490723111
+    };
+  stable subjectCounter : {var value : Nat};
+  stable subjects :
+    {
+      var root : Node__46230540<SubjectId__402408784, Subject__454699240>;
+      var size : Nat__490723111
+    };
+  stable users :
+    {
+      var root : Node__46230540<Principal, User__254377805>;
+      var size : Nat__490723111
+    }
+};

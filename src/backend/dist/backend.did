@@ -106,6 +106,15 @@ type Result =
    err: text;
    ok;
  };
+type QuestionMarks = 
+ record {
+   q1a: nat;
+   q1b: nat;
+   q2a: nat;
+   q2b: nat;
+   q3a: nat;
+   q3b: nat;
+ };
 type MidType = 
  variant {
    Mid1;
@@ -113,25 +122,27 @@ type MidType =
  };
 type MarksEntryInput = 
  record {
-   assignmentMarks: nat;
+   descriptiveMarks: DescriptiveMarks;
    midType: MidType;
-   questionMarks: nat;
+   questionMarks: QuestionMarks;
    studentId: StudentId;
    subjectId: SubjectId;
  };
 type MarksEntry = 
  record {
    approvedBy: opt principal;
-   assignmentMarks: nat;
+   createdAt: Timestamp;
+   descriptiveMarks: DescriptiveMarks;
    lockedAt: opt Timestamp;
    midType: MidType;
-   questionMarks: nat;
+   questionMarks: QuestionMarks;
    rejectionReason: opt text;
    studentId: StudentId;
    subjectId: SubjectId;
    submissionStatus: SubmissionStatus;
    submittedBy: principal;
-   total: nat;
+   totalMarks: nat;
+   updatedAt: Timestamp;
  };
 type FinalMarks = 
  record {
@@ -161,6 +172,13 @@ type Faculty =
    name: text;
    phone: text;
    role: text;
+ };
+type DescriptiveMarks = 
+ record {
+   asg5: nat;
+   des15: nat;
+   des30: nat;
+   sha10: nat;
  };
 type DepartmentInput = 
  record {
@@ -217,8 +235,9 @@ service : {
    (ClassReport) query;
   getDepartments: () -> (vec Department) query;
   getFaculty: () -> (vec Faculty) query;
-  getMarksEntries: (subjectId: SubjectId, midType: MidType, section: 
-   text) -> (vec MarksEntry) query;
+  getMarksEntries: (subjectId: SubjectId, midType: MidType, departmentId:
+   opt DepartmentId, semester: opt nat, section: opt text) ->
+   (vec MarksEntry) query;
   getMyProfile: () -> (opt UserProfile) query;
   getPendingApprovals: () -> (vec SubmissionSummary) query;
   getStudentMarks: (studentId: StudentId) -> (vec StudentMarksView) query;

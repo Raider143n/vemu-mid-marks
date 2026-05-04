@@ -1,10 +1,9 @@
 import Types "../types/marks-management";
 import Common "../types/common";
 import Map "mo:core/Map";
-import Float "mo:core/Float";
-import Int "mo:core/Int";
-import Int64 "mo:core/Int64";
+import Set "mo:core/Set";
 import Time "mo:core/Time";
+import Runtime "mo:core/Runtime";
 
 module {
   public type StudentId = Common.StudentId;
@@ -12,31 +11,32 @@ module {
   public type DepartmentId = Common.DepartmentId;
   public type FacultyId = Common.FacultyId;
 
-  // ---- Key helpers ----
-  func midTypeText(m : Types.MidType) : Text {
-    switch (m) { case (#Mid1) "Mid1"; case (#Mid2) "Mid2" };
-  };
-
-  public func marksKey(studentId : StudentId, subjectId : SubjectId, midType : Types.MidType) : Text {
-    studentId.toText() # ":" # subjectId.toText() # ":" # midTypeText(midType);
-  };
-
   // ---- Counter helpers ----
+
   public func nextId(counter : { var value : Nat }) : Nat {
     let id = counter.value;
     counter.value += 1;
     id;
   };
 
+  public func marksKey(
+    studentId : StudentId,
+    subjectId : SubjectId,
+    midType : Types.MidType,
+  ) : Text {
+    let midStr = switch (midType) { case (#Mid1) "mid1"; case (#Mid2) "mid2" };
+    studentId.toText() # "-" # subjectId.toText() # "-" # midStr;
+  };
+
   // ---- Department logic ----
+
   public func addDepartment(
     departments : Map.Map<DepartmentId, Types.Department>,
     counter : { var value : Nat },
     input : Types.DepartmentInput,
   ) : Common.Result<DepartmentId, Text> {
     let id = nextId(counter);
-    let dept : Types.Department = { id; name = input.name; code = input.code };
-    departments.add(id, dept);
+    departments.add(id, { id; name = input.name; code = input.code });
     #ok(id);
   };
 
@@ -47,20 +47,20 @@ module {
   };
 
   // ---- Subject logic ----
+
   public func addSubject(
     subjects : Map.Map<SubjectId, Types.Subject>,
     counter : { var value : Nat },
     input : Types.SubjectInput,
   ) : Common.Result<SubjectId, Text> {
     let id = nextId(counter);
-    let subject : Types.Subject = {
+    subjects.add(id, {
       id;
       name = input.name;
       code = input.code;
       departmentId = input.departmentId;
       maxMarks = input.maxMarks;
-    };
-    subjects.add(id, subject);
+    });
     #ok(id);
   };
 
@@ -70,9 +70,14 @@ module {
     input : Types.SubjectInput,
   ) : Common.Result<(), Text> {
     switch (subjects.get(id)) {
-      case (null) { #err("Subject not found") };
+      case null { #err("Subject not found") };
       case (?existing) {
-        subjects.add(id, { existing with name = input.name; code = input.code; departmentId = input.departmentId; maxMarks = input.maxMarks });
+        subjects.add(id, { existing with
+          name = input.name;
+          code = input.code;
+          departmentId = input.departmentId;
+          maxMarks = input.maxMarks;
+        });
         #ok(());
       };
     };
@@ -83,34 +88,33 @@ module {
     id : SubjectId,
   ) : Common.Result<(), Text> {
     switch (subjects.get(id)) {
-      case (null) { #err("Subject not found") };
-      case (?_) {
-        subjects.remove(id);
-        #ok(());
-      };
+      case null { #err("Subject not found") };
+      case (?_) { subjects.remove(id); #ok(()) };
     };
   };
 
+  /// Returns all subjects when departmentId is null, filtered otherwise.
   public func getSubjects(
     subjects : Map.Map<SubjectId, Types.Subject>,
     departmentId : ?DepartmentId,
   ) : [Types.Subject] {
     switch (departmentId) {
-      case (null) { subjects.values().toArray() };
+      case null { subjects.values().toArray() };
       case (?deptId) {
-        subjects.values().filter(func(s) { s.departmentId == deptId }).toArray()
+        subjects.values().filter(func(s) { s.departmentId == deptId }).toArray();
       };
     };
   };
 
   // ---- Student logic ----
+
   public func addStudent(
     students : Map.Map<StudentId, Types.Student>,
     counter : { var value : Nat },
     input : Types.StudentInput,
   ) : Common.Result<StudentId, Text> {
     let id = nextId(counter);
-    let student : Types.Student = {
+    students.add(id, {
       id;
       rollNumber = input.rollNumber;
       name = input.name;
@@ -118,8 +122,7 @@ module {
       semester = input.semester;
       section = input.section;
       userId = input.userId;
-    };
-    students.add(id, student);
+    });
     #ok(id);
   };
 
@@ -129,9 +132,16 @@ module {
     input : Types.StudentInput,
   ) : Common.Result<(), Text> {
     switch (students.get(id)) {
-      case (null) { #err("Student not found") };
+      case null { #err("Student not found") };
       case (?existing) {
-        students.add(id, { existing with rollNumber = input.rollNumber; name = input.name; departmentId = input.departmentId; semester = input.semester; section = input.section; userId = input.userId });
+        students.add(id, { existing with
+          rollNumber = input.rollNumber;
+          name = input.name;
+          departmentId = input.departmentId;
+          semester = input.semester;
+          section = input.section;
+          userId = input.userId;
+        });
         #ok(());
       };
     };
@@ -142,11 +152,8 @@ module {
     id : StudentId,
   ) : Common.Result<(), Text> {
     switch (students.get(id)) {
-      case (null) { #err("Student not found") };
-      case (?_) {
-        students.remove(id);
-        #ok(());
-      };
+      case null { #err("Student not found") };
+      case (?_) { students.remove(id); #ok(()) };
     };
   };
 
@@ -157,50 +164,74 @@ module {
     section : ?Text,
   ) : [Types.Student] {
     students.values().filter(func(s) {
-      let deptMatch = switch (departmentId) { case (null) true; case (?d) s.departmentId == d };
-      let semMatch = switch (semester) { case (null) true; case (?sem) s.semester == sem };
-      let secMatch = switch (section) { case (null) true; case (?sec) s.section == sec };
+      let deptMatch = switch (departmentId) { case null true; case (?d) s.departmentId == d };
+      let semMatch  = switch (semester)     { case null true; case (?sem) s.semester == sem };
+      let secMatch  = switch (section)      { case null true; case (?sec) s.section == sec };
       deptMatch and semMatch and secMatch;
     }).toArray();
   };
 
   // ---- Marks logic ----
+
+  /// Validates all sub-field maxima and saves/updates a marks entry.
+  /// Q1a+Q1b <= 6, Q2a+Q2b <= 6, Q3a+Q3b <= 6; des30 <= 30; des15 <= 15; sha10 <= 10; asg5 <= 5.
+  /// Locked (Approved) entries cannot be overwritten.
   public func saveMarksEntry(
     marksEntries : Map.Map<Text, Types.MarksEntry>,
     input : Types.MarksEntryInput,
     caller : Principal,
   ) : Common.Result<(), Text> {
-    if (input.questionMarks > 25) {
-      return #err("Question marks cannot exceed 25");
-    };
-    if (input.assignmentMarks > 5) {
-      return #err("Assignment marks cannot exceed 5");
-    };
+    let qm = input.questionMarks;
+    let dm = input.descriptiveMarks;
+    if (qm.q1a + qm.q1b > 6)  return #err("Q1a + Q1b must not exceed 6");
+    if (qm.q2a + qm.q2b > 6)  return #err("Q2a + Q2b must not exceed 6");
+    if (qm.q3a + qm.q3b > 6)  return #err("Q3a + Q3b must not exceed 6");
+    if (dm.des30 > 30)         return #err("DES 30M cannot exceed 30");
+    if (dm.des15 > 15)         return #err("DES 15M cannot exceed 15");
+    if (dm.sha10 > 10)         return #err("SHA 10M cannot exceed 10");
+    if (dm.asg5  > 5)          return #err("ASG 5M cannot exceed 5");
+    let totalMarks = qm.q1a + qm.q1b + qm.q2a + qm.q2b + qm.q3a + qm.q3b
+                   + dm.des30 + dm.des15 + dm.sha10 + dm.asg5;
+    if (totalMarks > 25) return #err("Total marks per mid cannot exceed 25");
     let key = marksKey(input.studentId, input.subjectId, input.midType);
-    // Check if marks are locked (approved)
     switch (marksEntries.get(key)) {
       case (?existing) {
         switch (existing.submissionStatus) {
-          case (#Approved) { return #err("Marks are locked after approval") };
-          case (_) {};
+          case (#Approved) { return #err("Marks are locked and cannot be edited") };
+          case _ {};
         };
+        let now = Time.now();
+        marksEntries.add(key, { existing with
+          questionMarks    = input.questionMarks;
+          descriptiveMarks = input.descriptiveMarks;
+          totalMarks;
+          submissionStatus = #Draft;
+          rejectionReason  = null;
+          submittedBy      = caller;
+          approvedBy       = null;
+          lockedAt         = null;
+          updatedAt        = now;
+        });
       };
-      case (null) {};
+      case null {
+        let now = Time.now();
+        marksEntries.add(key, {
+          studentId        = input.studentId;
+          subjectId        = input.subjectId;
+          midType          = input.midType;
+          questionMarks    = input.questionMarks;
+          descriptiveMarks = input.descriptiveMarks;
+          totalMarks;
+          submissionStatus = #Draft;
+          rejectionReason  = null;
+          submittedBy      = caller;
+          approvedBy       = null;
+          lockedAt         = null;
+          createdAt        = now;
+          updatedAt        = now;
+        });
+      };
     };
-    let entry : Types.MarksEntry = {
-      studentId = input.studentId;
-      subjectId = input.subjectId;
-      midType = input.midType;
-      questionMarks = input.questionMarks;
-      assignmentMarks = input.assignmentMarks;
-      total = input.questionMarks + input.assignmentMarks;
-      submissionStatus = #Draft;
-      rejectionReason = null;
-      submittedBy = caller;
-      approvedBy = null;
-      lockedAt = null;
-    };
-    marksEntries.add(key, entry);
     #ok(());
   };
 
@@ -209,18 +240,27 @@ module {
     students : Map.Map<StudentId, Types.Student>,
     subjectId : SubjectId,
     midType : Types.MidType,
-    section : Text,
+    departmentId : ?DepartmentId,
+    semester : ?Nat,
+    section : ?Text,
   ) : [Types.MarksEntry] {
-    // Get all students in that section
-    let sectionStudentIds = students.values()
-      .filter(func(s) { s.section == section })
-      .map(func(s) { s.id })
-      .toArray();
-
-    sectionStudentIds.filterMap(func(sid) {
-      let key = marksKey(sid, subjectId, midType);
-      marksEntries.get(key);
-    });
+    marksEntries.values().filter(func(entry) {
+      if (entry.subjectId != subjectId) return false;
+      let midMatch = switch (midType) {
+        case (#Mid1) { switch (entry.midType) { case (#Mid1) true; case _ false } };
+        case (#Mid2) { switch (entry.midType) { case (#Mid2) true; case _ false } };
+      };
+      if (not midMatch) return false;
+      switch (students.get(entry.studentId)) {
+        case null { false };
+        case (?student) {
+          let deptMatch = switch (departmentId) { case null true; case (?d) student.departmentId == d };
+          let semMatch  = switch (semester)     { case null true; case (?sem) student.semester == sem };
+          let secMatch  = switch (section)      { case null true; case (?sec) student.section == sec };
+          deptMatch and semMatch and secMatch;
+        };
+      };
+    }).toArray();
   };
 
   public func submitMarksForApproval(
@@ -229,33 +269,39 @@ module {
     subjectId : SubjectId,
     midType : Types.MidType,
     section : Text,
-    _caller : Principal,
+    caller : Principal,
   ) : Common.Result<(), Text> {
-    let sectionStudents = students.values()
-      .filter(func(s) { s.section == section })
-      .toArray();
-
-    var updated = 0;
-    for (student in sectionStudents.values()) {
-      let key = marksKey(student.id, subjectId, midType);
-      switch (marksEntries.get(key)) {
-        case (?entry) {
-          switch (entry.submissionStatus) {
-            case (#Draft) {
-              marksEntries.add(key, { entry with submissionStatus = #Submitted });
-              updated += 1;
+    var count = 0;
+    for ((key, entry) in marksEntries.entries()) {
+      if (entry.subjectId == subjectId) {
+        let midMatch = switch (midType) {
+          case (#Mid1) { switch (entry.midType) { case (#Mid1) true; case _ false } };
+          case (#Mid2) { switch (entry.midType) { case (#Mid2) true; case _ false } };
+        };
+        if (midMatch) {
+          switch (students.get(entry.studentId)) {
+            case (?student) {
+              if (student.section == section) {
+                switch (entry.submissionStatus) {
+                  case (#Draft) {
+                    let now = Time.now();
+                    marksEntries.add(key, { entry with
+                      submissionStatus = #Submitted;
+                      submittedBy      = caller;
+                      updatedAt        = now;
+                    });
+                    count += 1;
+                  };
+                  case _ {};
+                };
+              };
             };
-            case (_) {};
+            case null {};
           };
         };
-        case (null) {};
       };
     };
-    if (updated == 0) {
-      #err("No draft marks entries found for this section/subject/mid");
-    } else {
-      #ok(());
-    };
+    if (count == 0) { #err("No draft entries found for this subject/mid/section") } else { #ok(()) };
   };
 
   public func approveMarks(
@@ -266,32 +312,38 @@ module {
     section : Text,
     caller : Principal,
   ) : Common.Result<(), Text> {
-    let sectionStudents = students.values()
-      .filter(func(s) { s.section == section })
-      .toArray();
-
-    var updated = 0;
-    let now = Time.now();
-    for (student in sectionStudents.values()) {
-      let key = marksKey(student.id, subjectId, midType);
-      switch (marksEntries.get(key)) {
-        case (?entry) {
-          switch (entry.submissionStatus) {
-            case (#Submitted) {
-              marksEntries.add(key, { entry with submissionStatus = #Approved; approvedBy = ?caller; lockedAt = ?now });
-              updated += 1;
+    var count = 0;
+    for ((key, entry) in marksEntries.entries()) {
+      if (entry.subjectId == subjectId) {
+        let midMatch = switch (midType) {
+          case (#Mid1) { switch (entry.midType) { case (#Mid1) true; case _ false } };
+          case (#Mid2) { switch (entry.midType) { case (#Mid2) true; case _ false } };
+        };
+        if (midMatch) {
+          switch (students.get(entry.studentId)) {
+            case (?student) {
+              if (student.section == section) {
+                switch (entry.submissionStatus) {
+                  case (#Submitted) {
+                    let now = Time.now();
+                    marksEntries.add(key, { entry with
+                      submissionStatus = #Approved;
+                      approvedBy       = ?caller;
+                      lockedAt         = ?now;
+                      updatedAt        = now;
+                    });
+                    count += 1;
+                  };
+                  case _ {};
+                };
+              };
             };
-            case (_) {};
+            case null {};
           };
         };
-        case (null) {};
       };
     };
-    if (updated == 0) {
-      #err("No submitted marks entries found for this section/subject/mid");
-    } else {
-      #ok(());
-    };
+    if (count == 0) { #err("No submitted entries found for this subject/mid/section") } else { #ok(()) };
   };
 
   public func rejectMarks(
@@ -303,31 +355,37 @@ module {
     reason : Text,
     _caller : Principal,
   ) : Common.Result<(), Text> {
-    let sectionStudents = students.values()
-      .filter(func(s) { s.section == section })
-      .toArray();
-
-    var updated = 0;
-    for (student in sectionStudents.values()) {
-      let key = marksKey(student.id, subjectId, midType);
-      switch (marksEntries.get(key)) {
-        case (?entry) {
-          switch (entry.submissionStatus) {
-            case (#Submitted) {
-              marksEntries.add(key, { entry with submissionStatus = #Rejected; rejectionReason = ?reason });
-              updated += 1;
+    var count = 0;
+    for ((key, entry) in marksEntries.entries()) {
+      if (entry.subjectId == subjectId) {
+        let midMatch = switch (midType) {
+          case (#Mid1) { switch (entry.midType) { case (#Mid1) true; case _ false } };
+          case (#Mid2) { switch (entry.midType) { case (#Mid2) true; case _ false } };
+        };
+        if (midMatch) {
+          switch (students.get(entry.studentId)) {
+            case (?student) {
+              if (student.section == section) {
+                switch (entry.submissionStatus) {
+                  case (#Submitted) {
+                    let now = Time.now();
+                    marksEntries.add(key, { entry with
+                      submissionStatus = #Rejected;
+                      rejectionReason  = ?reason;
+                      updatedAt        = now;
+                    });
+                    count += 1;
+                  };
+                  case _ {};
+                };
+              };
             };
-            case (_) {};
+            case null {};
           };
         };
-        case (null) {};
       };
     };
-    if (updated == 0) {
-      #err("No submitted marks entries found for this section/subject/mid");
-    } else {
-      #ok(());
-    };
+    if (count == 0) { #err("No submitted entries found for this subject/mid/section") } else { #ok(()) };
   };
 
   public func getPendingApprovals(
@@ -335,50 +393,51 @@ module {
     subjects : Map.Map<SubjectId, Types.Subject>,
     students : Map.Map<StudentId, Types.Student>,
   ) : [Types.SubmissionSummary] {
-    // Group submitted entries by (subjectId, midType, section)
-    // Use a Map keyed by "subjectId:midType:section" to deduplicate
-    let groups = Map.empty<Text, Types.SubmissionSummary>();
+    // Group submitted entries by (subjectId, midType, section, submittedBy)
+    let groupMap = Map.empty<Text, Types.SubmissionSummary>();
     for ((_, entry) in marksEntries.entries()) {
       switch (entry.submissionStatus) {
         case (#Submitted) {
-          let subjectName = switch (subjects.get(entry.subjectId)) {
-            case (?s) s.name;
-            case (null) "";
-          };
-          let section = switch (students.get(entry.studentId)) {
-            case (?s) s.section;
-            case (null) "";
-          };
-          let groupKey = entry.subjectId.toText() # ":" # midTypeText(entry.midType) # ":" # section;
-          switch (groups.get(groupKey)) {
-            case (?existing) {
-              groups.add(groupKey, { existing with totalStudents = existing.totalStudents + 1 });
-            };
-            case (null) {
-              groups.add(groupKey, {
-                subjectId = entry.subjectId;
-                subjectName;
-                section;
-                midType = entry.midType;
-                submittedBy = entry.submittedBy;
-                totalStudents = 1;
-                submittedAt = switch (entry.lockedAt) { case (?t) t; case (null) Time.now() };
-              });
+          switch (students.get(entry.studentId)) {
+            case null {};
+            case (?student) {
+              let midStr = switch (entry.midType) { case (#Mid1) "mid1"; case (#Mid2) "mid2" };
+              let subjectName = switch (subjects.get(entry.subjectId)) { case null ""; case (?s) s.name };
+              let groupKey = entry.subjectId.toText() # "-" # midStr # "-" # student.section # "-" # entry.submittedBy.toText();
+              switch (groupMap.get(groupKey)) {
+                case null {
+                  groupMap.add(groupKey, {
+                    subjectId     = entry.subjectId;
+                    subjectName;
+                    section       = student.section;
+                    midType       = entry.midType;
+                    submittedBy   = entry.submittedBy;
+                    totalStudents = 1;
+                    submittedAt   = entry.updatedAt;
+                  });
+                };
+                case (?summary) {
+                  groupMap.add(groupKey, { summary with totalStudents = summary.totalStudents + 1 });
+                };
+              };
             };
           };
         };
-        case (_) {};
+        case _ {};
       };
     };
-    groups.values().toArray();
+    groupMap.values().toArray();
   };
 
-  // ---- Computed marks ----
+  // ---- Final marks computation ----
+
+  /// 80% of best mid + 20% of other mid, rounded to nearest integer.
   public func computeFinalMarks(mid1Total : Nat, mid2Total : Nat) : Nat {
-    let best = if (mid1Total >= mid2Total) mid1Total else mid2Total;
+    let best  = if (mid1Total >= mid2Total) mid1Total else mid2Total;
     let other = if (mid1Total >= mid2Total) mid2Total else mid1Total;
-    let result = Float.floor(Float.fromInt64(Int64.fromInt(best)) * 0.8 + Float.fromInt64(Int64.fromInt(other)) * 0.2);
-    result.toInt().toNat();
+    // Multiply by 100 first to avoid fractional loss, then round
+    let scaled = best * 80 + other * 20;
+    (scaled + 50) / 100;
   };
 
   public func getStudentMarks(
@@ -386,35 +445,33 @@ module {
     subjects : Map.Map<SubjectId, Types.Subject>,
     studentId : StudentId,
   ) : [Types.StudentMarksView] {
-    let result = Map.empty<SubjectId, Types.StudentMarksView>();
+    // Collect unique subjects this student has marks for
+    let subjectIdSet = Set.empty<SubjectId>();
     for ((_, entry) in marksEntries.entries()) {
       if (entry.studentId == studentId) {
-        let subjectName = switch (subjects.get(entry.subjectId)) {
-          case (?s) s.name;
-          case (null) "";
-        };
-        let existing = switch (result.get(entry.subjectId)) {
-          case (?v) v;
-          case (null) {
-            { subjectId = entry.subjectId; subjectName; mid1 = null; mid2 = null; finalMarks = null }
-          };
-        };
-        let updated = switch (entry.midType) {
-          case (#Mid1) { { existing with mid1 = ?entry } };
-          case (#Mid2) { { existing with mid2 = ?entry } };
-        };
-        // Compute final marks if both mids available
-        let withFinal = switch (updated.mid1, updated.mid2) {
-          case (?m1, ?m2) {
-            let fm = computeFinalMarks(m1.total, m2.total);
-            { updated with finalMarks = ?{ studentId; subjectId = entry.subjectId; mid1Total = m1.total; mid2Total = m2.total; finalMark = fm } };
-          };
-          case (_) { updated };
-        };
-        result.add(entry.subjectId, withFinal);
+        subjectIdSet.add(entry.subjectId);
       };
     };
-    result.values().toArray();
+    subjectIdSet.values().map<SubjectId, Types.StudentMarksView>(func(subjectId) {
+      let subjectName = switch (subjects.get(subjectId)) { case null ""; case (?s) s.name };
+      let mid1Key = marksKey(studentId, subjectId, #Mid1);
+      let mid2Key = marksKey(studentId, subjectId, #Mid2);
+      let mid1 = marksEntries.get(mid1Key);
+      let mid2 = marksEntries.get(mid2Key);
+      let finalMarks : ?Types.FinalMarks = switch (mid1, mid2) {
+        case (?m1, ?m2) {
+          ?{
+            studentId;
+            subjectId;
+            mid1Total = m1.totalMarks;
+            mid2Total = m2.totalMarks;
+            finalMark = computeFinalMarks(m1.totalMarks, m2.totalMarks);
+          };
+        };
+        case _ { null };
+      };
+      { subjectId; subjectName; mid1; mid2; finalMarks };
+    }).toArray();
   };
 
   public func getClassReport(
@@ -425,47 +482,31 @@ module {
     section : Text,
   ) : Types.ClassReport {
     let subject = switch (subjects.get(subjectId)) {
-      case (?s) s;
-      case (null) { { id = 0; name = "Unknown"; code = ""; departmentId = 0; maxMarks = 30 } };
+      case null { Runtime.trap("Subject not found") };
+      case (?s) { s };
     };
-    let sectionStudents = students.values()
-      .filter(func(s) { s.section == section })
-      .toArray();
-
-    var passCount = 0;
-    var failCount = 0;
-    var totalMarks = 0;
-
+    let sectionStudents = students.values().filter(func(s) { s.section == section }).toArray();
+    var passCount   = 0;
+    var failCount   = 0;
+    var totalFinal  = 0;
     let entries = sectionStudents.map(func(student) {
-      let mid1 = marksEntries.get(marksKey(student.id, subjectId, #Mid1));
-      let mid2 = marksEntries.get(marksKey(student.id, subjectId, #Mid2));
-      let finalMarks : ?Types.FinalMarks = switch (mid1, mid2) {
+      let mid1Key   = marksKey(student.id, subjectId, #Mid1);
+      let mid2Key   = marksKey(student.id, subjectId, #Mid2);
+      let mid1Entry = marksEntries.get(mid1Key);
+      let mid2Entry = marksEntries.get(mid2Key);
+      let finalMarks : ?Types.FinalMarks = switch (mid1Entry, mid2Entry) {
         case (?m1, ?m2) {
-          let fm = computeFinalMarks(m1.total, m2.total);
-          totalMarks += fm;
-          if (fm >= 15) { passCount += 1 } else { failCount += 1 };
-          ?{ studentId = student.id; subjectId; mid1Total = m1.total; mid2Total = m2.total; finalMark = fm };
+          let fm = computeFinalMarks(m1.totalMarks, m2.totalMarks);
+          if (fm >= 16) { passCount += 1 } else { failCount += 1 };
+          totalFinal += fm;
+          ?{ studentId = student.id; subjectId; mid1Total = m1.totalMarks; mid2Total = m2.totalMarks; finalMark = fm };
         };
-        case (?m1, null) {
-          let fm = computeFinalMarks(m1.total, 0);
-          totalMarks += fm;
-          if (fm >= 15) { passCount += 1 } else { failCount += 1 };
-          ?{ studentId = student.id; subjectId; mid1Total = m1.total; mid2Total = 0; finalMark = fm };
-        };
-        case (null, ?m2) {
-          let fm = computeFinalMarks(0, m2.total);
-          totalMarks += fm;
-          if (fm >= 15) { passCount += 1 } else { failCount += 1 };
-          ?{ studentId = student.id; subjectId; mid1Total = 0; mid2Total = m2.total; finalMark = fm };
-        };
-        case (null, null) { null };
+        case _ { null };
       };
-      { student; mid1Entry = mid1; mid2Entry = mid2; finalMarks };
+      { student; mid1Entry; mid2Entry; finalMarks };
     });
-
-    let totalWithMarks = passCount + failCount;
-    let averageMark = if (totalWithMarks == 0) 0 else totalMarks / totalWithMarks;
-
+    let total       = passCount + failCount;
+    let averageMark = if (total == 0) 0 else totalFinal / total;
     { subject; section; entries; passCount; failCount; averageMark };
   };
 
@@ -475,48 +516,43 @@ module {
     departments : Map.Map<DepartmentId, Types.Department>,
     marksEntries : Map.Map<Text, Types.MarksEntry>,
   ) : Types.AnalyticsSummary {
-    var pendingApprovals = 0;
+    let totalStudents    = students.size();
+    let totalSubjects    = subjects.size();
+    let totalDepartments = departments.size();
+    var pendingApprovals    = 0;
     var approvedSubmissions = 0;
-
     for ((_, entry) in marksEntries.entries()) {
       switch (entry.submissionStatus) {
-        case (#Submitted) { pendingApprovals += 1 };
-        case (#Approved) { approvedSubmissions += 1 };
-        case (_) {};
+        case (#Submitted) { pendingApprovals    += 1 };
+        case (#Approved)  { approvedSubmissions += 1 };
+        case _ {};
       };
     };
-
-    // Compute overall pass rate across all students/subjects with final marks available
-    // Use a simple approach: count entries where finalMark >= 15
-    let studentIds = students.keys().toArray();
-    var studentWithAnyMark = 0;
-    var studentsPassed = 0;
-    for (sid in studentIds.values()) {
-      let views = getStudentMarks(marksEntries, subjects, sid);
-      for (view in views.values()) {
-        switch (view.finalMarks) {
-          case (?fm) {
-            studentWithAnyMark += 1;
-            if (fm.finalMark >= 15) { studentsPassed += 1 };
+    // Compute pass rate across all (student, subject) pairs where both mids exist
+    let pairsSeen = Set.empty<Text>();
+    var passCount  = 0;
+    var finalCount = 0;
+    for ((_, entry) in marksEntries.entries()) {
+      let pairKey = entry.studentId.toText() # "-" # entry.subjectId.toText();
+      if (not pairsSeen.contains(pairKey)) {
+        let mid1Key = marksKey(entry.studentId, entry.subjectId, #Mid1);
+        let mid2Key = marksKey(entry.studentId, entry.subjectId, #Mid2);
+        switch (marksEntries.get(mid1Key), marksEntries.get(mid2Key)) {
+          case (?m1, ?m2) {
+            pairsSeen.add(pairKey);
+            finalCount += 1;
+            if (computeFinalMarks(m1.totalMarks, m2.totalMarks) >= 16) passCount += 1;
           };
-          case (null) {};
+          case _ {};
         };
       };
     };
-
-    let overallPassRate = if (studentWithAnyMark == 0) 0 else (studentsPassed * 100) / studentWithAnyMark;
-
-    {
-      totalStudents = students.size();
-      totalSubjects = subjects.size();
-      totalDepartments = departments.size();
-      pendingApprovals;
-      approvedSubmissions;
-      overallPassRate;
-    };
+    let overallPassRate = if (finalCount == 0) 0 else (passCount * 100) / finalCount;
+    { totalStudents; totalSubjects; totalDepartments; pendingApprovals; approvedSubmissions; overallPassRate };
   };
 
-  // ---- User registration ----
+  // ---- User logic ----
+
   public func registerUser(
     users : Map.Map<Principal, Types.User>,
     caller : Principal,
@@ -527,9 +563,8 @@ module {
   ) : Common.Result<(), Text> {
     switch (users.get(caller)) {
       case (?_) { #err("User already registered") };
-      case (null) {
-        let user : Types.User = { principal = caller; username; role; name; departmentId };
-        users.add(caller, user);
+      case null {
+        users.add(caller, { principal = caller; username; role; name; departmentId });
         #ok(());
       };
     };
@@ -540,27 +575,22 @@ module {
     caller : Principal,
   ) : ?Types.UserProfile {
     switch (users.get(caller)) {
-      case (null) { null };
+      case null { null };
       case (?u) {
-        ?{ principal = u.principal; username = u.username; role = u.role; name = u.name; departmentId = u.departmentId }
+        ?{ principal = u.principal; username = u.username; role = u.role; name = u.name; departmentId = u.departmentId };
       };
     };
   };
 
   // ---- Faculty logic ----
+
   public func addFaculty(
     faculty : Map.Map<FacultyId, Types.Faculty>,
     counter : { var value : Nat },
     input : Types.FacultyInput,
   ) : Common.Result<FacultyId, Text> {
-    // Check for duplicate email
-    let emailExists = faculty.values().find(func(f) { f.email == input.email }) != null;
-    if (emailExists) { return #err("A faculty member with this email already exists") };
-    // Check for duplicate employeeId
-    let empIdExists = faculty.values().find(func(f) { f.employeeId == input.employeeId }) != null;
-    if (empIdExists) { return #err("A faculty member with this employee ID already exists") };
     let id = nextId(counter);
-    let member : Types.Faculty = {
+    faculty.add(id, {
       id;
       name = input.name;
       email = input.email;
@@ -569,8 +599,7 @@ module {
       role = input.role;
       phone = input.phone;
       createdAt = Time.now();
-    };
-    faculty.add(id, member);
+    });
     #ok(id);
   };
 
@@ -586,15 +615,16 @@ module {
     input : Types.FacultyInput,
   ) : Common.Result<(), Text> {
     switch (faculty.get(id)) {
-      case (null) { #err("Faculty member not found") };
+      case null { #err("Faculty not found") };
       case (?existing) {
-        // Check duplicate email (excluding self)
-        let emailExists = faculty.values().find(func(f) { f.email == input.email and f.id != id }) != null;
-        if (emailExists) { return #err("A faculty member with this email already exists") };
-        // Check duplicate employeeId (excluding self)
-        let empIdExists = faculty.values().find(func(f) { f.employeeId == input.employeeId and f.id != id }) != null;
-        if (empIdExists) { return #err("A faculty member with this employee ID already exists") };
-        faculty.add(id, { existing with name = input.name; email = input.email; employeeId = input.employeeId; department = input.department; role = input.role; phone = input.phone });
+        faculty.add(id, { existing with
+          name = input.name;
+          email = input.email;
+          employeeId = input.employeeId;
+          department = input.department;
+          role = input.role;
+          phone = input.phone;
+        });
         #ok(());
       };
     };
@@ -605,11 +635,8 @@ module {
     id : FacultyId,
   ) : Common.Result<(), Text> {
     switch (faculty.get(id)) {
-      case (null) { #err("Faculty member not found") };
-      case (?_) {
-        faculty.remove(id);
-        #ok(());
-      };
+      case null { #err("Faculty not found") };
+      case (?_) { faculty.remove(id); #ok(()) };
     };
   };
 };

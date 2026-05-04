@@ -1,3 +1,4 @@
+import type { MarksEntry, Student, SubmissionSummary } from "@/backend";
 import Layout from "@/components/Layout";
 import { MidTypeBadge, StatusBadge } from "@/components/RoleBadge";
 import { toast } from "@/components/ToastProvider";
@@ -16,7 +17,6 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import { useBackendActor } from "@/hooks/useBackendActor";
 import { useAuth } from "@/lib/auth";
-import type { MarksEntry, SubmissionSummary } from "@/lib/types";
 import { type MidType, SubmissionStatus } from "@/lib/types";
 import { formatDate, formatMidType, truncatePrincipal } from "@/lib/utils";
 import { useNavigate } from "@tanstack/react-router";
@@ -28,7 +28,7 @@ import {
   Loader2,
   XCircle,
 } from "lucide-react";
-import { useCallback, useEffect, useState } from "react";
+import { Fragment, useCallback, useEffect, useState } from "react";
 
 // ── types ────────────────────────────────────────────────────────────────────
 
@@ -41,6 +41,7 @@ interface SubmissionKey {
 interface ReviewState {
   key: SubmissionKey;
   entries: MarksEntry[];
+  students: Student[];
   loading: boolean;
 }
 
@@ -50,10 +51,26 @@ interface ApproveLoadingKey {
   section: string;
 }
 
+interface AllSubmissionEntry {
+  subjectId: bigint;
+  subjectName: string;
+  section: string;
+  midType: MidType;
+  totalStudents: bigint;
+  submittedBy: { toString(): string };
+  status: SubmissionStatus;
+  resolvedAt?: bigint;
+  resolvedBy?: { toString(): string };
+}
+
 // ── helpers ──────────────────────────────────────────────────────────────────
 
 function keyFor(s: SubmissionSummary): string {
   return `${s.subjectId}|${s.midType}|${s.section}`;
+}
+
+function fmt(n: bigint): string {
+  return String(n);
 }
 
 function ApprovalsSkeleton() {
@@ -70,15 +87,17 @@ function ApprovalsSkeleton() {
 
 function MarksPreviewTable({
   entries,
+  students,
   loading,
 }: {
   entries: MarksEntry[];
+  students: Student[];
   loading: boolean;
 }) {
   if (loading) {
     return (
       <div className="space-y-1 py-2">
-        {[1, 2, 3].map((i) => (
+        {[1, 2, 3, 4].map((i) => (
           <Skeleton key={i} className="h-8 w-full rounded" />
         ))}
       </div>
@@ -87,50 +106,148 @@ function MarksPreviewTable({
   if (!entries.length) {
     return (
       <p className="py-4 text-center text-sm text-muted-foreground">
-        No marks entries found.
+        No marks entries found for this submission.
       </p>
     );
   }
+
+  const studentMap = new Map(students.map((s) => [String(s.id), s]));
+
   return (
-    <div className="overflow-x-auto rounded border border-border">
-      <table className="w-full text-sm">
+    <div className="overflow-x-auto rounded border border-border text-xs">
+      <table className="w-full min-w-[900px]">
         <thead>
-          <tr className="bg-muted/40 text-left">
-            <th className="px-3 py-2 font-medium text-muted-foreground">
-              Student ID
+          {/* Top grouped header row */}
+          <tr className="bg-muted/60 border-b border-border">
+            <th
+              rowSpan={2}
+              className="px-3 py-1.5 text-left font-semibold text-foreground border-r border-border"
+            >
+              Roll No
             </th>
-            <th className="px-3 py-2 font-medium text-muted-foreground text-right">
-              Exam Marks
+            <th
+              rowSpan={2}
+              className="px-3 py-1.5 text-left font-semibold text-foreground border-r border-border"
+            >
+              Name
             </th>
-            <th className="px-3 py-2 font-medium text-muted-foreground text-right">
-              Assignment
+            <th
+              colSpan={6}
+              className="px-3 py-1.5 text-center font-semibold text-foreground border-r border-border"
+            >
+              QUESTION WISE
             </th>
-            <th className="px-3 py-2 font-medium text-muted-foreground text-right">
+            <th
+              rowSpan={2}
+              className="px-3 py-1.5 text-center font-semibold text-foreground border-r border-border"
+            >
+              DES 30M
+            </th>
+            <th
+              rowSpan={2}
+              className="px-3 py-1.5 text-center font-semibold text-foreground border-r border-border"
+            >
+              DES 15M
+            </th>
+            <th
+              rowSpan={2}
+              className="px-3 py-1.5 text-center font-semibold text-foreground border-r border-border"
+            >
+              SHA 10M
+            </th>
+            <th
+              rowSpan={2}
+              className="px-3 py-1.5 text-center font-semibold text-foreground border-r border-border"
+            >
+              ASG 5M
+            </th>
+            <th
+              rowSpan={2}
+              className="px-3 py-1.5 text-center font-semibold text-foreground border-r border-border"
+            >
               Total
             </th>
+            <th
+              rowSpan={2}
+              className="px-3 py-1.5 text-center font-semibold text-foreground"
+            >
+              Status
+            </th>
+          </tr>
+          {/* Q1/Q2/Q3 A/B sub-row */}
+          <tr className="bg-muted/40 border-b border-border">
+            {["Q1", "Q2", "Q3"].map((q) => (
+              <Fragment key={q}>
+                <th className="px-2 py-1 text-center font-medium text-muted-foreground border-r border-border">
+                  {q} A
+                </th>
+                <th className="px-2 py-1 text-center font-medium text-muted-foreground border-r border-border">
+                  {q} B
+                </th>
+              </Fragment>
+            ))}
           </tr>
         </thead>
         <tbody>
-          {entries.map((entry, idx) => (
-            <tr
-              key={String(entry.studentId)}
-              className={idx % 2 === 1 ? "bg-muted/20" : ""}
-              data-ocid={`approval.preview_row.${idx + 1}`}
-            >
-              <td className="px-3 py-2 font-mono text-xs text-foreground">
-                #{String(entry.studentId)}
-              </td>
-              <td className="px-3 py-2 text-right tabular-nums">
-                {String(entry.questionMarks)}
-              </td>
-              <td className="px-3 py-2 text-right tabular-nums">
-                {String(entry.assignmentMarks)}
-              </td>
-              <td className="px-3 py-2 text-right font-semibold tabular-nums">
-                {String(entry.total)}
-              </td>
-            </tr>
-          ))}
+          {entries.map((entry, idx) => {
+            const student = studentMap.get(String(entry.studentId));
+            const qm = entry.questionMarks;
+            const dm = entry.descriptiveMarks;
+            const status =
+              entry.submissionStatus as unknown as SubmissionStatus;
+            return (
+              <tr
+                key={String(entry.studentId)}
+                className={`border-b border-border transition-colors ${
+                  idx % 2 === 1 ? "bg-muted/20" : ""
+                } hover:bg-primary/5`}
+                data-ocid={`approval.preview_row.${idx + 1}`}
+              >
+                <td className="px-3 py-1.5 font-mono text-foreground border-r border-border">
+                  {student?.rollNumber ?? `#${String(entry.studentId)}`}
+                </td>
+                <td className="px-3 py-1.5 text-foreground border-r border-border max-w-[140px] truncate">
+                  {student?.name ?? "—"}
+                </td>
+                <td className="px-2 py-1.5 text-center tabular-nums border-r border-border">
+                  {fmt(qm.q1a)}
+                </td>
+                <td className="px-2 py-1.5 text-center tabular-nums border-r border-border">
+                  {fmt(qm.q1b)}
+                </td>
+                <td className="px-2 py-1.5 text-center tabular-nums border-r border-border">
+                  {fmt(qm.q2a)}
+                </td>
+                <td className="px-2 py-1.5 text-center tabular-nums border-r border-border">
+                  {fmt(qm.q2b)}
+                </td>
+                <td className="px-2 py-1.5 text-center tabular-nums border-r border-border">
+                  {fmt(qm.q3a)}
+                </td>
+                <td className="px-2 py-1.5 text-center tabular-nums border-r border-border">
+                  {fmt(qm.q3b)}
+                </td>
+                <td className="px-2 py-1.5 text-center tabular-nums border-r border-border">
+                  {fmt(dm.des30)}
+                </td>
+                <td className="px-2 py-1.5 text-center tabular-nums border-r border-border">
+                  {fmt(dm.des15)}
+                </td>
+                <td className="px-2 py-1.5 text-center tabular-nums border-r border-border">
+                  {fmt(dm.sha10)}
+                </td>
+                <td className="px-2 py-1.5 text-center tabular-nums border-r border-border">
+                  {fmt(dm.asg5)}
+                </td>
+                <td className="px-2 py-1.5 text-center font-semibold tabular-nums border-r border-border">
+                  {fmt(entry.totalMarks)}
+                </td>
+                <td className="px-2 py-1.5 text-center">
+                  <StatusBadge status={status} />
+                </td>
+              </tr>
+            );
+          })}
         </tbody>
       </table>
     </div>
@@ -200,6 +317,7 @@ function RejectDialog({
 
         <DialogFooter>
           <Button
+            type="button"
             variant="outline"
             onClick={() => handleOpenChange(false)}
             disabled={submitting}
@@ -208,6 +326,7 @@ function RejectDialog({
             Cancel
           </Button>
           <Button
+            type="button"
             variant="destructive"
             onClick={handleSubmit}
             disabled={!reason.trim() || submitting}
@@ -281,6 +400,7 @@ function PendingRow({
         </td>
         <td className="px-4 py-3">
           <Button
+            type="button"
             variant="outline"
             size="sm"
             onClick={() => onToggleReview(submission)}
@@ -320,11 +440,13 @@ function PendingRow({
 
               <MarksPreviewTable
                 entries={reviewState?.entries ?? []}
+                students={reviewState?.students ?? []}
                 loading={reviewState?.loading ?? false}
               />
 
               <div className="flex items-center gap-3 pt-1">
                 <Button
+                  type="button"
                   size="sm"
                   onClick={() => onApprove(submission)}
                   disabled={!!approveKey || isThisApproving}
@@ -344,6 +466,7 @@ function PendingRow({
                   )}
                 </Button>
                 <Button
+                  type="button"
                   size="sm"
                   variant="destructive"
                   onClick={() => onReject(submission)}
@@ -405,20 +528,6 @@ function AllSubmissionRow({
   );
 }
 
-// ── AllSubmissionEntry type ───────────────────────────────────────────────────
-
-interface AllSubmissionEntry {
-  subjectId: bigint;
-  subjectName: string;
-  section: string;
-  midType: MidType;
-  totalStudents: bigint;
-  submittedBy: { toString(): string };
-  status: SubmissionStatus;
-  resolvedAt?: bigint;
-  resolvedBy?: { toString(): string };
-}
-
 // ── Main page ─────────────────────────────────────────────────────────────────
 
 export default function ApprovalsPage() {
@@ -426,42 +535,30 @@ export default function ApprovalsPage() {
   const navigate = useNavigate();
   const { actor, isFetching } = useBackendActor();
 
-  // ── Data state ────────────────────────────────────────────────────────────
   const [pending, setPending] = useState<SubmissionSummary[]>([]);
   const [allEntries, setAllEntries] = useState<AllSubmissionEntry[]>([]);
   const [dataLoading, setDataLoading] = useState(true);
 
-  // ── Review panel state ────────────────────────────────────────────────────
   const [reviewState, setReviewState] = useState<ReviewState | null>(null);
-
-  // ── Approve/reject loading ────────────────────────────────────────────────
   const [approveKey, setApproveKey] = useState<ApproveLoadingKey | null>(null);
   const [rejectTarget, setRejectTarget] = useState<SubmissionSummary | null>(
     null,
   );
   const [rejectSubmitting, setRejectSubmitting] = useState(false);
 
-  // ── Auth guard ────────────────────────────────────────────────────────────
+  // Auth guard
   useEffect(() => {
     if (!authLoading && !user) navigate({ to: "/" });
   }, [user, authLoading, navigate]);
 
-  // ── Fetch pending ─────────────────────────────────────────────────────────
   const fetchData = useCallback(async () => {
     if (!actor) return;
     setDataLoading(true);
     try {
       const summaries = await actor.getPendingApprovals();
       setPending(summaries);
-
-      // Build all-submissions from pending (submitted) + approved/rejected via
-      // class report would require per-subject calls; for now mirror pending
-      // with their statuses. Additional approved items come from full marks
-      // query which isn't available as a direct endpoint — we populate from
-      // pending list and locally-resolved items.
       setAllEntries((prev) => {
         const pendingKeys = new Set(summaries.map((s) => keyFor(s)));
-        // Keep resolved entries from prev; add newly-submitted ones
         const resolved = prev.filter(
           (e) => e.status !== SubmissionStatus.Submitted,
         );
@@ -484,8 +581,6 @@ export default function ApprovalsPage() {
             submittedBy: s.submittedBy,
             status: SubmissionStatus.Submitted,
           }));
-
-        // Remove any previously-resolved entries that came back as pending
         const filtered = resolved.filter(
           (r) => !pendingKeys.has(`${r.subjectId}|${r.midType}|${r.section}`),
         );
@@ -500,7 +595,6 @@ export default function ApprovalsPage() {
     if (!isFetching && actor) fetchData();
   }, [actor, isFetching, fetchData]);
 
-  // ── Toggle review panel ───────────────────────────────────────────────────
   async function handleToggleReview(s: SubmissionSummary) {
     const sameKey =
       reviewState?.key.subjectId === s.subjectId &&
@@ -517,23 +611,21 @@ export default function ApprovalsPage() {
       midType: s.midType,
       section: s.section,
     };
-    setReviewState({ key, entries: [], loading: true });
+    setReviewState({ key, entries: [], students: [], loading: true });
 
     if (actor) {
       try {
-        const entries = await actor.getMarksEntries(
-          s.subjectId,
-          s.midType,
-          s.section,
-        );
-        setReviewState({ key, entries, loading: false });
+        const [entries, students] = await Promise.all([
+          actor.getMarksEntries(s.subjectId, s.midType, null, null, s.section),
+          actor.getStudents(null, null, s.section),
+        ]);
+        setReviewState({ key, entries, students, loading: false });
       } catch {
-        setReviewState({ key, entries: [], loading: false });
+        setReviewState({ key, entries: [], students: [], loading: false });
       }
     }
   }
 
-  // ── Approve ───────────────────────────────────────────────────────────────
   async function handleApprove(s: SubmissionSummary) {
     if (!actor) return;
     const loadKey: ApproveLoadingKey = {
@@ -571,7 +663,6 @@ export default function ApprovalsPage() {
     }
   }
 
-  // ── Reject ────────────────────────────────────────────────────────────────
   async function handleRejectSubmit(reason: string) {
     if (!actor || !rejectTarget) return;
     setRejectSubmitting(true);
@@ -607,7 +698,6 @@ export default function ApprovalsPage() {
     }
   }
 
-  // ── Loading / auth guard ──────────────────────────────────────────────────
   if (authLoading || !user) return <></>;
 
   return (

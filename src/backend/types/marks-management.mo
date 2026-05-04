@@ -56,18 +56,38 @@ module {
     #Rejected;
   };
 
+  // Question-wise marks: Q1a/Q1b/Q2a/Q2b/Q3a/Q3b — max 6 each
+  // Descriptive: des30 (max 30), des15 (max 15), sha10 (max 10), asg5 (max 5)
+  public type QuestionMarks = {
+    q1a : Nat; // max 6
+    q1b : Nat; // max 6
+    q2a : Nat; // max 6
+    q2b : Nat; // max 6
+    q3a : Nat; // max 6
+    q3b : Nat; // max 6
+  };
+
+  public type DescriptiveMarks = {
+    des30 : Nat; // max 30
+    des15 : Nat; // max 15
+    sha10 : Nat; // max 10
+    asg5  : Nat; // max 5
+  };
+
   public type MarksEntry = {
     studentId : StudentId;
     subjectId : SubjectId;
     midType : MidType;
-    questionMarks : Nat;
-    assignmentMarks : Nat;
-    total : Nat;
+    questionMarks : QuestionMarks;
+    descriptiveMarks : DescriptiveMarks;
+    totalMarks : Nat;         // sum of all question + descriptive marks
     submissionStatus : SubmissionStatus;
     rejectionReason : ?Text;
     submittedBy : Principal;
     approvedBy : ?Principal;
     lockedAt : ?Timestamp;
+    createdAt : Timestamp;
+    updatedAt : Timestamp;
   };
 
   public type FinalMarks = {
@@ -75,7 +95,7 @@ module {
     subjectId : SubjectId;
     mid1Total : Nat;
     mid2Total : Nat;
-    finalMark : Nat;
+    finalMark : Nat; // 80% best mid + 20% other mid, rounded
   };
 
   // Input types for API calls
@@ -83,8 +103,8 @@ module {
     studentId : StudentId;
     subjectId : SubjectId;
     midType : MidType;
-    questionMarks : Nat;
-    assignmentMarks : Nat;
+    questionMarks : QuestionMarks;
+    descriptiveMarks : DescriptiveMarks;
   };
 
   public type StudentInput = {
@@ -106,6 +126,33 @@ module {
   public type DepartmentInput = {
     name : Text;
     code : Text;
+  };
+
+  public type FacultyInput = {
+    name : Text;
+    email : Text;
+    employeeId : Text;
+    department : Text;
+    role : Text;
+    phone : Text;
+  };
+
+  public type Faculty = {
+    id : FacultyId;
+    name : Text;
+    email : Text;
+    employeeId : Text;
+    department : Text;
+    role : Text;
+    phone : Text;
+    createdAt : Timestamp;
+  };
+
+  // Marks key for Map storage
+  public type MarksKey = {
+    studentId : StudentId;
+    subjectId : SubjectId;
+    midType : MidType;
   };
 
   // View/Report types
@@ -158,32 +205,5 @@ module {
     role : UserRole;
     name : Text;
     departmentId : ?DepartmentId;
-  };
-
-  // Marks entry key for storage
-  public type MarksKey = {
-    studentId : StudentId;
-    subjectId : SubjectId;
-    midType : MidType;
-  };
-
-  public type Faculty = {
-    id : FacultyId;
-    name : Text;
-    email : Text;
-    employeeId : Text;
-    department : Text;
-    role : Text;
-    phone : Text;
-    createdAt : Timestamp;
-  };
-
-  public type FacultyInput = {
-    name : Text;
-    email : Text;
-    employeeId : Text;
-    department : Text;
-    role : Text;
-    phone : Text;
   };
 };

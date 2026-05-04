@@ -64,25 +64,41 @@ export const Subject = IDL.Record({
   'maxMarks' : IDL.Nat,
   'departmentId' : DepartmentId,
 });
+export const Timestamp = IDL.Int;
 export const SubmissionStatus = IDL.Variant({
   'Approved' : IDL.Null,
   'Draft' : IDL.Null,
   'Rejected' : IDL.Null,
   'Submitted' : IDL.Null,
 });
-export const Timestamp = IDL.Int;
+export const DescriptiveMarks = IDL.Record({
+  'asg5' : IDL.Nat,
+  'sha10' : IDL.Nat,
+  'des15' : IDL.Nat,
+  'des30' : IDL.Nat,
+});
+export const QuestionMarks = IDL.Record({
+  'q1a' : IDL.Nat,
+  'q1b' : IDL.Nat,
+  'q2a' : IDL.Nat,
+  'q2b' : IDL.Nat,
+  'q3a' : IDL.Nat,
+  'q3b' : IDL.Nat,
+});
 export const MarksEntry = IDL.Record({
-  'total' : IDL.Nat,
+  'totalMarks' : IDL.Nat,
   'studentId' : StudentId,
   'approvedBy' : IDL.Opt(IDL.Principal),
+  'createdAt' : Timestamp,
   'rejectionReason' : IDL.Opt(IDL.Text),
   'submittedBy' : IDL.Principal,
   'submissionStatus' : SubmissionStatus,
+  'descriptiveMarks' : DescriptiveMarks,
   'midType' : MidType,
+  'updatedAt' : Timestamp,
   'subjectId' : SubjectId,
   'lockedAt' : IDL.Opt(Timestamp),
-  'questionMarks' : IDL.Nat,
-  'assignmentMarks' : IDL.Nat,
+  'questionMarks' : QuestionMarks,
 });
 export const FinalMarks = IDL.Record({
   'studentId' : StudentId,
@@ -160,10 +176,10 @@ export const StudentMarksView = IDL.Record({
 });
 export const MarksEntryInput = IDL.Record({
   'studentId' : StudentId,
+  'descriptiveMarks' : DescriptiveMarks,
   'midType' : MidType,
   'subjectId' : SubjectId,
-  'questionMarks' : IDL.Nat,
-  'assignmentMarks' : IDL.Nat,
+  'questionMarks' : QuestionMarks,
 });
 
 export const idlService = IDL.Service({
@@ -183,7 +199,13 @@ export const idlService = IDL.Service({
   'getDepartments' : IDL.Func([], [IDL.Vec(Department)], ['query']),
   'getFaculty' : IDL.Func([], [IDL.Vec(Faculty)], ['query']),
   'getMarksEntries' : IDL.Func(
-      [SubjectId, MidType, IDL.Text],
+      [
+        SubjectId,
+        MidType,
+        IDL.Opt(DepartmentId),
+        IDL.Opt(IDL.Nat),
+        IDL.Opt(IDL.Text),
+      ],
       [IDL.Vec(MarksEntry)],
       ['query'],
     ),
@@ -282,25 +304,41 @@ export const idlFactory = ({ IDL }) => {
     'maxMarks' : IDL.Nat,
     'departmentId' : DepartmentId,
   });
+  const Timestamp = IDL.Int;
   const SubmissionStatus = IDL.Variant({
     'Approved' : IDL.Null,
     'Draft' : IDL.Null,
     'Rejected' : IDL.Null,
     'Submitted' : IDL.Null,
   });
-  const Timestamp = IDL.Int;
+  const DescriptiveMarks = IDL.Record({
+    'asg5' : IDL.Nat,
+    'sha10' : IDL.Nat,
+    'des15' : IDL.Nat,
+    'des30' : IDL.Nat,
+  });
+  const QuestionMarks = IDL.Record({
+    'q1a' : IDL.Nat,
+    'q1b' : IDL.Nat,
+    'q2a' : IDL.Nat,
+    'q2b' : IDL.Nat,
+    'q3a' : IDL.Nat,
+    'q3b' : IDL.Nat,
+  });
   const MarksEntry = IDL.Record({
-    'total' : IDL.Nat,
+    'totalMarks' : IDL.Nat,
     'studentId' : StudentId,
     'approvedBy' : IDL.Opt(IDL.Principal),
+    'createdAt' : Timestamp,
     'rejectionReason' : IDL.Opt(IDL.Text),
     'submittedBy' : IDL.Principal,
     'submissionStatus' : SubmissionStatus,
+    'descriptiveMarks' : DescriptiveMarks,
     'midType' : MidType,
+    'updatedAt' : Timestamp,
     'subjectId' : SubjectId,
     'lockedAt' : IDL.Opt(Timestamp),
-    'questionMarks' : IDL.Nat,
-    'assignmentMarks' : IDL.Nat,
+    'questionMarks' : QuestionMarks,
   });
   const FinalMarks = IDL.Record({
     'studentId' : StudentId,
@@ -378,10 +416,10 @@ export const idlFactory = ({ IDL }) => {
   });
   const MarksEntryInput = IDL.Record({
     'studentId' : StudentId,
+    'descriptiveMarks' : DescriptiveMarks,
     'midType' : MidType,
     'subjectId' : SubjectId,
-    'questionMarks' : IDL.Nat,
-    'assignmentMarks' : IDL.Nat,
+    'questionMarks' : QuestionMarks,
   });
   
   return IDL.Service({
@@ -405,7 +443,13 @@ export const idlFactory = ({ IDL }) => {
     'getDepartments' : IDL.Func([], [IDL.Vec(Department)], ['query']),
     'getFaculty' : IDL.Func([], [IDL.Vec(Faculty)], ['query']),
     'getMarksEntries' : IDL.Func(
-        [SubjectId, MidType, IDL.Text],
+        [
+          SubjectId,
+          MidType,
+          IDL.Opt(DepartmentId),
+          IDL.Opt(IDL.Nat),
+          IDL.Opt(IDL.Text),
+        ],
         [IDL.Vec(MarksEntry)],
         ['query'],
       ),

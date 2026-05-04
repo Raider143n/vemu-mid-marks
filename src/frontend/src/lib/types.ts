@@ -71,26 +71,44 @@ export interface FacultyInput {
   phone: string;
 }
 
+export interface QuestionMarks {
+  q1a: bigint;
+  q1b: bigint;
+  q2a: bigint;
+  q2b: bigint;
+  q3a: bigint;
+  q3b: bigint;
+}
+
+export interface DescriptiveMarks {
+  des30: bigint;
+  des15: bigint;
+  sha10: bigint;
+  asg5: bigint;
+}
+
 export interface MarksEntry {
   studentId: StudentId;
   subjectId: SubjectId;
   midType: MidType;
-  questionMarks: bigint;
-  assignmentMarks: bigint;
-  total: bigint;
+  questionMarks: QuestionMarks;
+  descriptiveMarks: DescriptiveMarks;
+  totalMarks: bigint;
   submissionStatus: SubmissionStatus;
   submittedBy: Principal;
   approvedBy?: Principal;
   rejectionReason?: string;
   lockedAt?: Timestamp;
+  createdAt: Timestamp;
+  updatedAt: Timestamp;
 }
 
 export interface MarksEntryInput {
   studentId: StudentId;
   subjectId: SubjectId;
   midType: MidType;
-  questionMarks: bigint;
-  assignmentMarks: bigint;
+  questionMarks: QuestionMarks;
+  descriptiveMarks: DescriptiveMarks;
 }
 
 export interface FinalMarks {

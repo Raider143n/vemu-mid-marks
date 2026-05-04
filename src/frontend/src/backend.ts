@@ -99,10 +99,10 @@ export type Result_2 = {
 };
 export interface MarksEntryInput {
     studentId: StudentId;
+    descriptiveMarks: DescriptiveMarks;
     midType: MidType;
     subjectId: SubjectId;
-    questionMarks: bigint;
-    assignmentMarks: bigint;
+    questionMarks: QuestionMarks;
 }
 export interface AnalyticsSummary {
     pendingApprovals: bigint;
@@ -130,6 +130,12 @@ export interface Faculty {
     employeeId: string;
     phone: string;
     department: string;
+}
+export interface DescriptiveMarks {
+    asg5: bigint;
+    sha10: bigint;
+    des15: bigint;
+    des30: bigint;
 }
 export type Result_1 = {
     __kind__: "ok";
@@ -201,24 +207,34 @@ export interface StudentMarksView {
     subjectId: SubjectId;
 }
 export type StudentId = bigint;
-export interface MarksEntry {
-    total: bigint;
-    studentId: StudentId;
-    approvedBy?: Principal;
-    rejectionReason?: string;
-    submittedBy: Principal;
-    submissionStatus: SubmissionStatus;
-    midType: MidType;
-    subjectId: SubjectId;
-    lockedAt?: Timestamp;
-    questionMarks: bigint;
-    assignmentMarks: bigint;
+export interface QuestionMarks {
+    q1a: bigint;
+    q1b: bigint;
+    q2a: bigint;
+    q2b: bigint;
+    q3a: bigint;
+    q3b: bigint;
 }
 export interface SubjectInput {
     code: string;
     name: string;
     maxMarks: bigint;
     departmentId: DepartmentId;
+}
+export interface MarksEntry {
+    totalMarks: bigint;
+    studentId: StudentId;
+    approvedBy?: Principal;
+    createdAt: Timestamp;
+    rejectionReason?: string;
+    submittedBy: Principal;
+    submissionStatus: SubmissionStatus;
+    descriptiveMarks: DescriptiveMarks;
+    midType: MidType;
+    updatedAt: Timestamp;
+    subjectId: SubjectId;
+    lockedAt?: Timestamp;
+    questionMarks: QuestionMarks;
 }
 export interface Department {
     id: DepartmentId;
@@ -295,7 +311,7 @@ export interface backendInterface {
     getClassReport(subjectId: SubjectId, section: string): Promise<ClassReport>;
     getDepartments(): Promise<Array<Department>>;
     getFaculty(): Promise<Array<Faculty>>;
-    getMarksEntries(subjectId: SubjectId, midType: MidType, section: string): Promise<Array<MarksEntry>>;
+    getMarksEntries(subjectId: SubjectId, midType: MidType, departmentId: DepartmentId | null, semester: bigint | null, section: string | null): Promise<Array<MarksEntry>>;
     getMyProfile(): Promise<UserProfile | null>;
     getPendingApprovals(): Promise<Array<SubmissionSummary>>;
     getStudentMarks(studentId: StudentId): Promise<Array<StudentMarksView>>;
@@ -310,7 +326,7 @@ export interface backendInterface {
     updateStudent(id: StudentId, input: StudentInput): Promise<Result>;
     updateSubject(id: SubjectId, input: SubjectInput): Promise<Result>;
 }
-import type { ClassReport as _ClassReport, ClassReportEntry as _ClassReportEntry, DepartmentId as _DepartmentId, FacultyId as _FacultyId, FinalMarks as _FinalMarks, MarksEntry as _MarksEntry, MarksEntryInput as _MarksEntryInput, MidType as _MidType, Result as _Result, Result_1 as _Result_1, Result_2 as _Result_2, Result_3 as _Result_3, Result_4 as _Result_4, Student as _Student, StudentId as _StudentId, StudentMarksView as _StudentMarksView, Subject as _Subject, SubjectId as _SubjectId, SubmissionStatus as _SubmissionStatus, SubmissionSummary as _SubmissionSummary, Timestamp as _Timestamp, UserProfile as _UserProfile, UserRole as _UserRole, UserRole__1 as _UserRole__1 } from "./declarations/backend.did.d.ts";
+import type { ClassReport as _ClassReport, ClassReportEntry as _ClassReportEntry, DepartmentId as _DepartmentId, DescriptiveMarks as _DescriptiveMarks, FacultyId as _FacultyId, FinalMarks as _FinalMarks, MarksEntry as _MarksEntry, MarksEntryInput as _MarksEntryInput, MidType as _MidType, QuestionMarks as _QuestionMarks, Result as _Result, Result_1 as _Result_1, Result_2 as _Result_2, Result_3 as _Result_3, Result_4 as _Result_4, Student as _Student, StudentId as _StudentId, StudentMarksView as _StudentMarksView, Subject as _Subject, SubjectId as _SubjectId, SubmissionStatus as _SubmissionStatus, SubmissionSummary as _SubmissionSummary, Timestamp as _Timestamp, UserProfile as _UserProfile, UserRole as _UserRole, UserRole__1 as _UserRole__1 } from "./declarations/backend.did.d.ts";
 export class Backend implements backendInterface {
     constructor(private actor: ActorSubclass<_SERVICE>, private _uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, private _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, private processError?: (error: unknown) => never){}
     async _initializeAccessControl(): Promise<void> {
@@ -523,87 +539,87 @@ export class Backend implements backendInterface {
             return result;
         }
     }
-    async getMarksEntries(arg0: SubjectId, arg1: MidType, arg2: string): Promise<Array<MarksEntry>> {
+    async getMarksEntries(arg0: SubjectId, arg1: MidType, arg2: DepartmentId | null, arg3: bigint | null, arg4: string | null): Promise<Array<MarksEntry>> {
         if (this.processError) {
             try {
-                const result = await this.actor.getMarksEntries(arg0, to_candid_MidType_n9(this._uploadFile, this._downloadFile, arg1), arg2);
-                return from_candid_vec_n33(this._uploadFile, this._downloadFile, result);
+                const result = await this.actor.getMarksEntries(arg0, to_candid_MidType_n9(this._uploadFile, this._downloadFile, arg1), to_candid_opt_n33(this._uploadFile, this._downloadFile, arg2), to_candid_opt_n34(this._uploadFile, this._downloadFile, arg3), to_candid_opt_n35(this._uploadFile, this._downloadFile, arg4));
+                return from_candid_vec_n36(this._uploadFile, this._downloadFile, result);
             } catch (e) {
                 this.processError(e);
                 throw new Error("unreachable");
             }
         } else {
-            const result = await this.actor.getMarksEntries(arg0, to_candid_MidType_n9(this._uploadFile, this._downloadFile, arg1), arg2);
-            return from_candid_vec_n33(this._uploadFile, this._downloadFile, result);
+            const result = await this.actor.getMarksEntries(arg0, to_candid_MidType_n9(this._uploadFile, this._downloadFile, arg1), to_candid_opt_n33(this._uploadFile, this._downloadFile, arg2), to_candid_opt_n34(this._uploadFile, this._downloadFile, arg3), to_candid_opt_n35(this._uploadFile, this._downloadFile, arg4));
+            return from_candid_vec_n36(this._uploadFile, this._downloadFile, result);
         }
     }
     async getMyProfile(): Promise<UserProfile | null> {
         if (this.processError) {
             try {
                 const result = await this.actor.getMyProfile();
-                return from_candid_opt_n34(this._uploadFile, this._downloadFile, result);
+                return from_candid_opt_n37(this._uploadFile, this._downloadFile, result);
             } catch (e) {
                 this.processError(e);
                 throw new Error("unreachable");
             }
         } else {
             const result = await this.actor.getMyProfile();
-            return from_candid_opt_n34(this._uploadFile, this._downloadFile, result);
+            return from_candid_opt_n37(this._uploadFile, this._downloadFile, result);
         }
     }
     async getPendingApprovals(): Promise<Array<SubmissionSummary>> {
         if (this.processError) {
             try {
                 const result = await this.actor.getPendingApprovals();
-                return from_candid_vec_n40(this._uploadFile, this._downloadFile, result);
-            } catch (e) {
-                this.processError(e);
-                throw new Error("unreachable");
-            }
-        } else {
-            const result = await this.actor.getPendingApprovals();
-            return from_candid_vec_n40(this._uploadFile, this._downloadFile, result);
-        }
-    }
-    async getStudentMarks(arg0: StudentId): Promise<Array<StudentMarksView>> {
-        if (this.processError) {
-            try {
-                const result = await this.actor.getStudentMarks(arg0);
                 return from_candid_vec_n43(this._uploadFile, this._downloadFile, result);
             } catch (e) {
                 this.processError(e);
                 throw new Error("unreachable");
             }
         } else {
-            const result = await this.actor.getStudentMarks(arg0);
+            const result = await this.actor.getPendingApprovals();
             return from_candid_vec_n43(this._uploadFile, this._downloadFile, result);
+        }
+    }
+    async getStudentMarks(arg0: StudentId): Promise<Array<StudentMarksView>> {
+        if (this.processError) {
+            try {
+                const result = await this.actor.getStudentMarks(arg0);
+                return from_candid_vec_n46(this._uploadFile, this._downloadFile, result);
+            } catch (e) {
+                this.processError(e);
+                throw new Error("unreachable");
+            }
+        } else {
+            const result = await this.actor.getStudentMarks(arg0);
+            return from_candid_vec_n46(this._uploadFile, this._downloadFile, result);
         }
     }
     async getStudents(arg0: DepartmentId | null, arg1: bigint | null, arg2: string | null): Promise<Array<Student>> {
         if (this.processError) {
             try {
-                const result = await this.actor.getStudents(to_candid_opt_n46(this._uploadFile, this._downloadFile, arg0), to_candid_opt_n47(this._uploadFile, this._downloadFile, arg1), to_candid_opt_n48(this._uploadFile, this._downloadFile, arg2));
+                const result = await this.actor.getStudents(to_candid_opt_n33(this._uploadFile, this._downloadFile, arg0), to_candid_opt_n34(this._uploadFile, this._downloadFile, arg1), to_candid_opt_n35(this._uploadFile, this._downloadFile, arg2));
                 return result;
             } catch (e) {
                 this.processError(e);
                 throw new Error("unreachable");
             }
         } else {
-            const result = await this.actor.getStudents(to_candid_opt_n46(this._uploadFile, this._downloadFile, arg0), to_candid_opt_n47(this._uploadFile, this._downloadFile, arg1), to_candid_opt_n48(this._uploadFile, this._downloadFile, arg2));
+            const result = await this.actor.getStudents(to_candid_opt_n33(this._uploadFile, this._downloadFile, arg0), to_candid_opt_n34(this._uploadFile, this._downloadFile, arg1), to_candid_opt_n35(this._uploadFile, this._downloadFile, arg2));
             return result;
         }
     }
     async getSubjects(arg0: DepartmentId | null): Promise<Array<Subject>> {
         if (this.processError) {
             try {
-                const result = await this.actor.getSubjects(to_candid_opt_n46(this._uploadFile, this._downloadFile, arg0));
+                const result = await this.actor.getSubjects(to_candid_opt_n33(this._uploadFile, this._downloadFile, arg0));
                 return result;
             } catch (e) {
                 this.processError(e);
                 throw new Error("unreachable");
             }
         } else {
-            const result = await this.actor.getSubjects(to_candid_opt_n46(this._uploadFile, this._downloadFile, arg0));
+            const result = await this.actor.getSubjects(to_candid_opt_n33(this._uploadFile, this._downloadFile, arg0));
             return result;
         }
     }
@@ -624,14 +640,14 @@ export class Backend implements backendInterface {
     async registerUser(arg0: string, arg1: string, arg2: UserRole, arg3: DepartmentId | null): Promise<Result> {
         if (this.processError) {
             try {
-                const result = await this.actor.registerUser(arg0, arg1, to_candid_UserRole_n49(this._uploadFile, this._downloadFile, arg2), to_candid_opt_n46(this._uploadFile, this._downloadFile, arg3));
+                const result = await this.actor.registerUser(arg0, arg1, to_candid_UserRole_n49(this._uploadFile, this._downloadFile, arg2), to_candid_opt_n33(this._uploadFile, this._downloadFile, arg3));
                 return from_candid_Result_n11(this._uploadFile, this._downloadFile, result);
             } catch (e) {
                 this.processError(e);
                 throw new Error("unreachable");
             }
         } else {
-            const result = await this.actor.registerUser(arg0, arg1, to_candid_UserRole_n49(this._uploadFile, this._downloadFile, arg2), to_candid_opt_n46(this._uploadFile, this._downloadFile, arg3));
+            const result = await this.actor.registerUser(arg0, arg1, to_candid_UserRole_n49(this._uploadFile, this._downloadFile, arg2), to_candid_opt_n33(this._uploadFile, this._downloadFile, arg3));
             return from_candid_Result_n11(this._uploadFile, this._downloadFile, result);
         }
     }
@@ -747,23 +763,23 @@ function from_candid_Result_4_n1(_uploadFile: (file: ExternalBlob) => Promise<Ui
 function from_candid_Result_n11(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: _Result): Result {
     return from_candid_variant_n12(_uploadFile, _downloadFile, value);
 }
-function from_candid_StudentMarksView_n44(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: _StudentMarksView): StudentMarksView {
-    return from_candid_record_n45(_uploadFile, _downloadFile, value);
+function from_candid_StudentMarksView_n47(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: _StudentMarksView): StudentMarksView {
+    return from_candid_record_n48(_uploadFile, _downloadFile, value);
 }
 function from_candid_SubmissionStatus_n27(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: _SubmissionStatus): SubmissionStatus {
     return from_candid_variant_n28(_uploadFile, _downloadFile, value);
 }
-function from_candid_SubmissionSummary_n41(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: _SubmissionSummary): SubmissionSummary {
-    return from_candid_record_n42(_uploadFile, _downloadFile, value);
+function from_candid_SubmissionSummary_n44(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: _SubmissionSummary): SubmissionSummary {
+    return from_candid_record_n45(_uploadFile, _downloadFile, value);
 }
-function from_candid_UserProfile_n35(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: _UserProfile): UserProfile {
-    return from_candid_record_n36(_uploadFile, _downloadFile, value);
+function from_candid_UserProfile_n38(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: _UserProfile): UserProfile {
+    return from_candid_record_n39(_uploadFile, _downloadFile, value);
 }
 function from_candid_UserRole__1_n15(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: _UserRole__1): UserRole__1 {
     return from_candid_variant_n16(_uploadFile, _downloadFile, value);
 }
-function from_candid_UserRole_n37(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: _UserRole): UserRole {
-    return from_candid_variant_n38(_uploadFile, _downloadFile, value);
+function from_candid_UserRole_n40(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: _UserRole): UserRole {
+    return from_candid_variant_n41(_uploadFile, _downloadFile, value);
 }
 function from_candid_opt_n22(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: [] | [_MarksEntry]): MarksEntry | null {
     return value.length === 0 ? null : from_candid_MarksEntry_n23(_uploadFile, _downloadFile, value[0]);
@@ -780,10 +796,10 @@ function from_candid_opt_n31(_uploadFile: (file: ExternalBlob) => Promise<Uint8A
 function from_candid_opt_n32(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: [] | [_FinalMarks]): FinalMarks | null {
     return value.length === 0 ? null : value[0];
 }
-function from_candid_opt_n34(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: [] | [_UserProfile]): UserProfile | null {
-    return value.length === 0 ? null : from_candid_UserProfile_n35(_uploadFile, _downloadFile, value[0]);
+function from_candid_opt_n37(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: [] | [_UserProfile]): UserProfile | null {
+    return value.length === 0 ? null : from_candid_UserProfile_n38(_uploadFile, _downloadFile, value[0]);
 }
-function from_candid_opt_n39(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: [] | [_DepartmentId]): DepartmentId | null {
+function from_candid_opt_n42(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: [] | [_DepartmentId]): DepartmentId | null {
     return value.length === 0 ? null : value[0];
 }
 function from_candid_record_n18(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: {
@@ -829,45 +845,51 @@ function from_candid_record_n21(_uploadFile: (file: ExternalBlob) => Promise<Uin
     };
 }
 function from_candid_record_n24(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: {
-    total: bigint;
+    totalMarks: bigint;
     studentId: _StudentId;
     approvedBy: [] | [Principal];
+    createdAt: _Timestamp;
     rejectionReason: [] | [string];
     submittedBy: Principal;
     submissionStatus: _SubmissionStatus;
+    descriptiveMarks: _DescriptiveMarks;
     midType: _MidType;
+    updatedAt: _Timestamp;
     subjectId: _SubjectId;
     lockedAt: [] | [_Timestamp];
-    questionMarks: bigint;
-    assignmentMarks: bigint;
+    questionMarks: _QuestionMarks;
 }): {
-    total: bigint;
+    totalMarks: bigint;
     studentId: StudentId;
     approvedBy?: Principal;
+    createdAt: Timestamp;
     rejectionReason?: string;
     submittedBy: Principal;
     submissionStatus: SubmissionStatus;
+    descriptiveMarks: DescriptiveMarks;
     midType: MidType;
+    updatedAt: Timestamp;
     subjectId: SubjectId;
     lockedAt?: Timestamp;
-    questionMarks: bigint;
-    assignmentMarks: bigint;
+    questionMarks: QuestionMarks;
 } {
     return {
-        total: value.total,
+        totalMarks: value.totalMarks,
         studentId: value.studentId,
         approvedBy: record_opt_to_undefined(from_candid_opt_n25(_uploadFile, _downloadFile, value.approvedBy)),
+        createdAt: value.createdAt,
         rejectionReason: record_opt_to_undefined(from_candid_opt_n26(_uploadFile, _downloadFile, value.rejectionReason)),
         submittedBy: value.submittedBy,
         submissionStatus: from_candid_SubmissionStatus_n27(_uploadFile, _downloadFile, value.submissionStatus),
+        descriptiveMarks: value.descriptiveMarks,
         midType: from_candid_MidType_n29(_uploadFile, _downloadFile, value.midType),
+        updatedAt: value.updatedAt,
         subjectId: value.subjectId,
         lockedAt: record_opt_to_undefined(from_candid_opt_n31(_uploadFile, _downloadFile, value.lockedAt)),
-        questionMarks: value.questionMarks,
-        assignmentMarks: value.assignmentMarks
+        questionMarks: value.questionMarks
     };
 }
-function from_candid_record_n36(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: {
+function from_candid_record_n39(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: {
     principal: Principal;
     username: string;
     name: string;
@@ -884,11 +906,11 @@ function from_candid_record_n36(_uploadFile: (file: ExternalBlob) => Promise<Uin
         principal: value.principal,
         username: value.username,
         name: value.name,
-        role: from_candid_UserRole_n37(_uploadFile, _downloadFile, value.role),
-        departmentId: record_opt_to_undefined(from_candid_opt_n39(_uploadFile, _downloadFile, value.departmentId))
+        role: from_candid_UserRole_n40(_uploadFile, _downloadFile, value.role),
+        departmentId: record_opt_to_undefined(from_candid_opt_n42(_uploadFile, _downloadFile, value.departmentId))
     };
 }
-function from_candid_record_n42(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: {
+function from_candid_record_n45(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: {
     subjectName: string;
     section: string;
     totalStudents: bigint;
@@ -915,7 +937,7 @@ function from_candid_record_n42(_uploadFile: (file: ExternalBlob) => Promise<Uin
         subjectId: value.subjectId
     };
 }
-function from_candid_record_n45(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: {
+function from_candid_record_n48(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: {
     subjectName: string;
     finalMarks: [] | [_FinalMarks];
     mid1: [] | [_MarksEntry];
@@ -1001,17 +1023,6 @@ function from_candid_variant_n30(_uploadFile: (file: ExternalBlob) => Promise<Ui
 }): MidType {
     return "Mid1" in value ? MidType.Mid1 : "Mid2" in value ? MidType.Mid2 : value;
 }
-function from_candid_variant_n38(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: {
-    HOD: null;
-} | {
-    SubjectTeacher: null;
-} | {
-    ClassTeacher: null;
-} | {
-    Student: null;
-}): UserRole {
-    return "HOD" in value ? UserRole.HOD : "SubjectTeacher" in value ? UserRole.SubjectTeacher : "ClassTeacher" in value ? UserRole.ClassTeacher : "Student" in value ? UserRole.Student : value;
-}
 function from_candid_variant_n4(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: {
     ok: _FacultyId;
 } | {
@@ -1030,6 +1041,17 @@ function from_candid_variant_n4(_uploadFile: (file: ExternalBlob) => Promise<Uin
         __kind__: "err",
         err: value.err
     } : value;
+}
+function from_candid_variant_n41(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: {
+    HOD: null;
+} | {
+    SubjectTeacher: null;
+} | {
+    ClassTeacher: null;
+} | {
+    Student: null;
+}): UserRole {
+    return "HOD" in value ? UserRole.HOD : "SubjectTeacher" in value ? UserRole.SubjectTeacher : "ClassTeacher" in value ? UserRole.ClassTeacher : "Student" in value ? UserRole.Student : value;
 }
 function from_candid_variant_n6(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: {
     ok: _StudentId;
@@ -1072,14 +1094,14 @@ function from_candid_variant_n8(_uploadFile: (file: ExternalBlob) => Promise<Uin
 function from_candid_vec_n19(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: Array<_ClassReportEntry>): Array<ClassReportEntry> {
     return value.map((x)=>from_candid_ClassReportEntry_n20(_uploadFile, _downloadFile, x));
 }
-function from_candid_vec_n33(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: Array<_MarksEntry>): Array<MarksEntry> {
+function from_candid_vec_n36(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: Array<_MarksEntry>): Array<MarksEntry> {
     return value.map((x)=>from_candid_MarksEntry_n23(_uploadFile, _downloadFile, x));
 }
-function from_candid_vec_n40(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: Array<_SubmissionSummary>): Array<SubmissionSummary> {
-    return value.map((x)=>from_candid_SubmissionSummary_n41(_uploadFile, _downloadFile, x));
+function from_candid_vec_n43(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: Array<_SubmissionSummary>): Array<SubmissionSummary> {
+    return value.map((x)=>from_candid_SubmissionSummary_n44(_uploadFile, _downloadFile, x));
 }
-function from_candid_vec_n43(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: Array<_StudentMarksView>): Array<StudentMarksView> {
-    return value.map((x)=>from_candid_StudentMarksView_n44(_uploadFile, _downloadFile, x));
+function from_candid_vec_n46(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: Array<_StudentMarksView>): Array<StudentMarksView> {
+    return value.map((x)=>from_candid_StudentMarksView_n47(_uploadFile, _downloadFile, x));
 }
 function to_candid_MarksEntryInput_n51(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: MarksEntryInput): _MarksEntryInput {
     return to_candid_record_n52(_uploadFile, _downloadFile, value);
@@ -1093,34 +1115,34 @@ function to_candid_UserRole__1_n13(_uploadFile: (file: ExternalBlob) => Promise<
 function to_candid_UserRole_n49(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: UserRole): _UserRole {
     return to_candid_variant_n50(_uploadFile, _downloadFile, value);
 }
-function to_candid_opt_n46(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: DepartmentId | null): [] | [_DepartmentId] {
+function to_candid_opt_n33(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: DepartmentId | null): [] | [_DepartmentId] {
     return value === null ? candid_none() : candid_some(value);
 }
-function to_candid_opt_n47(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: bigint | null): [] | [bigint] {
+function to_candid_opt_n34(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: bigint | null): [] | [bigint] {
     return value === null ? candid_none() : candid_some(value);
 }
-function to_candid_opt_n48(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: string | null): [] | [string] {
+function to_candid_opt_n35(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: string | null): [] | [string] {
     return value === null ? candid_none() : candid_some(value);
 }
 function to_candid_record_n52(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: {
     studentId: StudentId;
+    descriptiveMarks: DescriptiveMarks;
     midType: MidType;
     subjectId: SubjectId;
-    questionMarks: bigint;
-    assignmentMarks: bigint;
+    questionMarks: QuestionMarks;
 }): {
     studentId: _StudentId;
+    descriptiveMarks: _DescriptiveMarks;
     midType: _MidType;
     subjectId: _SubjectId;
-    questionMarks: bigint;
-    assignmentMarks: bigint;
+    questionMarks: _QuestionMarks;
 } {
     return {
         studentId: value.studentId,
+        descriptiveMarks: value.descriptiveMarks,
         midType: to_candid_MidType_n9(_uploadFile, _downloadFile, value.midType),
         subjectId: value.subjectId,
-        questionMarks: value.questionMarks,
-        assignmentMarks: value.assignmentMarks
+        questionMarks: value.questionMarks
     };
 }
 function to_candid_variant_n10(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: MidType): {

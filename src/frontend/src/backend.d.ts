@@ -17,10 +17,10 @@ export type Result_2 = {
 };
 export interface MarksEntryInput {
     studentId: StudentId;
+    descriptiveMarks: DescriptiveMarks;
     midType: MidType;
     subjectId: SubjectId;
-    questionMarks: bigint;
-    assignmentMarks: bigint;
+    questionMarks: QuestionMarks;
 }
 export interface AnalyticsSummary {
     pendingApprovals: bigint;
@@ -48,6 +48,12 @@ export interface Faculty {
     employeeId: string;
     phone: string;
     department: string;
+}
+export interface DescriptiveMarks {
+    asg5: bigint;
+    sha10: bigint;
+    des15: bigint;
+    des30: bigint;
 }
 export type Result_1 = {
     __kind__: "ok";
@@ -119,24 +125,34 @@ export interface StudentMarksView {
     subjectId: SubjectId;
 }
 export type StudentId = bigint;
-export interface MarksEntry {
-    total: bigint;
-    studentId: StudentId;
-    approvedBy?: Principal;
-    rejectionReason?: string;
-    submittedBy: Principal;
-    submissionStatus: SubmissionStatus;
-    midType: MidType;
-    subjectId: SubjectId;
-    lockedAt?: Timestamp;
-    questionMarks: bigint;
-    assignmentMarks: bigint;
+export interface QuestionMarks {
+    q1a: bigint;
+    q1b: bigint;
+    q2a: bigint;
+    q2b: bigint;
+    q3a: bigint;
+    q3b: bigint;
 }
 export interface SubjectInput {
     code: string;
     name: string;
     maxMarks: bigint;
     departmentId: DepartmentId;
+}
+export interface MarksEntry {
+    totalMarks: bigint;
+    studentId: StudentId;
+    approvedBy?: Principal;
+    createdAt: Timestamp;
+    rejectionReason?: string;
+    submittedBy: Principal;
+    submissionStatus: SubmissionStatus;
+    descriptiveMarks: DescriptiveMarks;
+    midType: MidType;
+    updatedAt: Timestamp;
+    subjectId: SubjectId;
+    lockedAt?: Timestamp;
+    questionMarks: QuestionMarks;
 }
 export interface Department {
     id: DepartmentId;
@@ -212,7 +228,7 @@ export interface backendInterface {
     getClassReport(subjectId: SubjectId, section: string): Promise<ClassReport>;
     getDepartments(): Promise<Array<Department>>;
     getFaculty(): Promise<Array<Faculty>>;
-    getMarksEntries(subjectId: SubjectId, midType: MidType, section: string): Promise<Array<MarksEntry>>;
+    getMarksEntries(subjectId: SubjectId, midType: MidType, departmentId: DepartmentId | null, semester: bigint | null, section: string | null): Promise<Array<MarksEntry>>;
     getMyProfile(): Promise<UserProfile | null>;
     getPendingApprovals(): Promise<Array<SubmissionSummary>>;
     getStudentMarks(studentId: StudentId): Promise<Array<StudentMarksView>>;

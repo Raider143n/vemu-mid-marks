@@ -1,16 +1,16 @@
 import { ConfirmDialog } from "@/components/ConfirmDialog";
+import Layout from "@/components/Layout";
+import { Badge } from "@/components/RoleBadge";
+import { toast } from "@/components/ToastProvider";
+import { PageSpinner, Spinner } from "@/components/ui/Spinner";
+import { Button } from "@/components/ui/button";
 import {
   Dialog,
   DialogContent,
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from "@/components/ConfirmDialog";
-import Layout from "@/components/Layout";
-import { Badge } from "@/components/RoleBadge";
-import { toast } from "@/components/ToastProvider";
-import { PageSpinner, Spinner } from "@/components/ui/Spinner";
-import { Button } from "@/components/ui/button";
+} from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -35,8 +35,21 @@ import { useNavigate } from "@tanstack/react-router";
 import { Pencil, Plus, Search, Trash2, X } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 
-const PAGE_SIZE = 20;
+const PAGE_SIZE = 10;
 const SEMESTERS = [1, 2, 3, 4, 5, 6, 7, 8] as const;
+
+// Static fallback departments — always shown even if backend hasn't loaded
+const STATIC_DEPARTMENTS: { code: string; name: string }[] = [
+  { code: "CS-IT", name: "Computer Science & Information Technology" },
+  { code: "CSE-AI", name: "Computer Science & Engineering - AI" },
+  { code: "EEE", name: "Electrical & Electronics Engineering" },
+  { code: "CSE-A", name: "Computer Science & Engineering - A" },
+  { code: "CSE-B", name: "Computer Science & Engineering - B" },
+  { code: "CSE-C", name: "Computer Science & Engineering - C" },
+  { code: "CSE-D", name: "Computer Science & Engineering - D" },
+  { code: "ECE", name: "Electronics & Communication Engineering" },
+  { code: "MECH", name: "Mechanical Engineering" },
+];
 
 // ── Types ─────────────────────────────────────────────────────────────────
 
@@ -70,9 +83,33 @@ function validateForm(f: StudentFormState): string | null {
   if (!f.rollNumber.trim()) return "Roll number is required.";
   if (!f.name.trim()) return "Full name is required.";
   if (!f.departmentId) return "Department is required.";
-  if (!f.semester) return "Semester is required.";
-  if (!f.section.trim()) return "Section is required.";
+  const sem = Number(f.semester);
+  if (!f.semester || Number.isNaN(sem) || sem < 1 || sem > 8)
+    return "Semester must be between 1 and 8.";
   return null;
+}
+
+/**
+ * Merge backend departments with static fallback.
+ * If backend hasn't returned data, static list is used.
+ * Backend items take precedence (matched by code) so real IDs are preserved.
+ */
+function mergeDepartments(
+  backendDepts: Department[],
+): Array<{ id: string; code: string; label: string }> {
+  if (backendDepts.length > 0) {
+    return backendDepts.map((d) => ({
+      id: String(d.id),
+      code: d.code,
+      label: `${d.name} (${d.code})`,
+    }));
+  }
+  // Static fallback — use code as id placeholder
+  return STATIC_DEPARTMENTS.map((d) => ({
+    id: d.code,
+    code: d.code,
+    label: `${d.name} (${d.code})`,
+  }));
 }
 
 // ── Student Form Dialog ───────────────────────────────────────────────────
@@ -80,7 +117,7 @@ function validateForm(f: StudentFormState): string | null {
 interface StudentFormDialogProps {
   open: boolean;
   onOpenChange: (v: boolean) => void;
-  departments: Department[];
+  deptOptions: Array<{ id: string; code: string; label: string }>;
   initialValues?: Student;
   onSave: (form: StudentFormState) => void;
   isSaving: boolean;
@@ -90,7 +127,7 @@ interface StudentFormDialogProps {
 function StudentFormDialog({
   open,
   onOpenChange,
-  departments,
+  deptOptions,
   initialValues,
   onSave,
   isSaving,
@@ -171,9 +208,9 @@ function StudentFormDialog({
                 <SelectValue placeholder="Select department" />
               </SelectTrigger>
               <SelectContent>
-                {departments.map((d) => (
-                  <SelectItem key={String(d.id)} value={String(d.id)}>
-                    {d.name} ({d.code})
+                {deptOptions.map((d) => (
+                  <SelectItem key={d.id} value={d.id}>
+                    {d.label}
                   </SelectItem>
                 ))}
               </SelectContent>
@@ -204,14 +241,12 @@ function StudentFormDialog({
             </div>
 
             <div className="space-y-1.5">
-              <Label htmlFor="sf-section">
-                Section <span className="text-destructive">*</span>
-              </Label>
+              <Label htmlFor="sf-section">Section</Label>
               <Input
                 id="sf-section"
                 value={form.section}
                 onChange={(e) => set("section", e.target.value.toUpperCase())}
-                placeholder="e.g. A"
+                placeholder="e.g. A (optional)"
                 maxLength={4}
                 data-ocid="student_form.section.input"
               />
@@ -231,6 +266,7 @@ function StudentFormDialog({
 
         <DialogFooter>
           <Button
+            type="button"
             variant="outline"
             onClick={() => onOpenChange(false)}
             data-ocid="student_form.cancel_button"
@@ -238,6 +274,7 @@ function StudentFormDialog({
             Cancel
           </Button>
           <Button
+            type="button"
             onClick={handleSave}
             disabled={isSaving}
             data-ocid="student_form.submit_button"
@@ -273,7 +310,6 @@ export default function StudentsPage() {
   const [search, setSearch] = useState("");
   const [filterDeptId, setFilterDeptId] = useState<string>("all");
   const [filterSemester, setFilterSemester] = useState<string>("all");
-  const [filterSection, setFilterSection] = useState("");
   const [page, setPage] = useState(1);
 
   // ── Dialog states ──────────────────────────────────────────────────
@@ -283,7 +319,7 @@ export default function StudentsPage() {
   const [deletingIds, setDeletingIds] = useState<Set<string>>(new Set());
 
   // ── Queries ────────────────────────────────────────────────────────
-  const { data: departments = [], isLoading: deptLoading } = useQuery<
+  const { data: backendDepts = [], isLoading: deptLoading } = useQuery<
     Department[]
   >({
     queryKey: ["departments"],
@@ -294,19 +330,24 @@ export default function StudentsPage() {
     enabled: !!actor && !actorLoading,
   });
 
+  // Always-available merged list (static fallback when backend empty)
+  const deptOptions = useMemo(
+    () => mergeDepartments(backendDepts),
+    [backendDepts],
+  );
+
   const deptId: DepartmentId | null =
     filterDeptId !== "all" ? BigInt(filterDeptId) : null;
   const sem: bigint | null =
     filterSemester !== "all" ? BigInt(filterSemester) : null;
-  const sec: string | null = filterSection.trim() || null;
 
   const { data: students = [], isLoading: studentsLoading } = useQuery<
     Student[]
   >({
-    queryKey: ["students", filterDeptId, filterSemester, filterSection],
+    queryKey: ["students", filterDeptId, filterSemester],
     queryFn: async () => {
       if (!actor) return [];
-      return actor.getStudents(deptId, sem, sec);
+      return actor.getStudents(deptId, sem, null);
     },
     enabled: !!actor && !actorLoading,
   });
@@ -323,30 +364,34 @@ export default function StudentsPage() {
   }, [students, search]);
 
   const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
-  // Clamp page to valid range whenever filtered data changes
   const safePage = Math.min(page, totalPages);
   const paginated = filtered.slice(
     (safePage - 1) * PAGE_SIZE,
     safePage * PAGE_SIZE,
   );
 
-  function deptName(id: DepartmentId): string {
-    const d = departments.find((dep) => dep.id === id);
-    return d ? `${d.name} (${d.code})` : String(id);
+  // Reset page when filters/search change
+  // biome-ignore lint/correctness/useExhaustiveDependencies: intentionally reset page on filter change
+  useEffect(() => {
+    setPage(1);
+  }, [search, filterDeptId, filterSemester]);
+
+  function deptLabel(id: DepartmentId): string {
+    // Try from backend departments first
+    const bd = backendDepts.find((dep) => dep.id === id);
+    if (bd) return bd.code;
+    // Fallback: id might equal a BigInt matching list position
+    return String(id);
   }
 
   function clearFilters() {
     setSearch("");
     setFilterDeptId("all");
     setFilterSemester("all");
-    setFilterSection("");
   }
 
   const hasActiveFilters =
-    !!search ||
-    filterDeptId !== "all" ||
-    filterSemester !== "all" ||
-    !!filterSection;
+    !!search || filterDeptId !== "all" || filterSemester !== "all";
 
   // ── Mutations ──────────────────────────────────────────────────────
   const addMutation = useMutation({
@@ -354,11 +399,24 @@ export default function StudentsPage() {
       if (!actor) throw new Error("Not connected");
       const profile = await actor.getMyProfile();
       if (!profile) throw new Error("Profile not found");
+      // If departmentId is a code string (static fallback), try to match backend dept
+      let deptIdBigInt: bigint;
+      const matchedDept = backendDepts.find(
+        (d) =>
+          String(d.id) === form.departmentId || d.code === form.departmentId,
+      );
+      if (matchedDept) {
+        deptIdBigInt = matchedDept.id;
+      } else {
+        // Try parsing as number; if NaN backend will reject with a clear error
+        const parsed = Number.parseInt(form.departmentId, 10);
+        deptIdBigInt = BigInt(Number.isNaN(parsed) ? 0 : parsed);
+      }
       const input: StudentInput = {
         userId: profile.principal,
         rollNumber: form.rollNumber.trim(),
         name: form.name.trim(),
-        departmentId: BigInt(form.departmentId),
+        departmentId: deptIdBigInt,
         semester: BigInt(form.semester),
         section: form.section.trim().toUpperCase(),
       };
@@ -387,11 +445,18 @@ export default function StudentsPage() {
       if (!actor) throw new Error("Not connected");
       const profile = await actor.getMyProfile();
       if (!profile) throw new Error("Profile not found");
+      const matchedDept = backendDepts.find(
+        (d) =>
+          String(d.id) === form.departmentId || d.code === form.departmentId,
+      );
+      const deptIdBigInt = matchedDept
+        ? matchedDept.id
+        : BigInt(Number.parseInt(form.departmentId, 10) || 0);
       const input: StudentInput = {
         userId: profile.principal,
         rollNumber: form.rollNumber.trim(),
         name: form.name.trim(),
-        departmentId: BigInt(form.departmentId),
+        departmentId: deptIdBigInt,
         semester: BigInt(form.semester),
         section: form.section.trim().toUpperCase(),
       };
@@ -459,6 +524,7 @@ export default function StudentsPage() {
         </div>
         {isHOD && (
           <Button
+            type="button"
             onClick={() => setAddOpen(true)}
             data-ocid="students.add_button"
           >
@@ -483,7 +549,7 @@ export default function StudentsPage() {
         </div>
 
         {/* Department filter */}
-        <div className="min-w-[170px]">
+        <div className="min-w-[200px]">
           <Select value={filterDeptId} onValueChange={setFilterDeptId}>
             <SelectTrigger
               className="h-8 text-sm"
@@ -493,9 +559,9 @@ export default function StudentsPage() {
             </SelectTrigger>
             <SelectContent>
               <SelectItem value="all">All Departments</SelectItem>
-              {departments.map((d) => (
-                <SelectItem key={String(d.id)} value={String(d.id)}>
-                  {d.name} ({d.code})
+              {deptOptions.map((d) => (
+                <SelectItem key={d.id} value={d.id}>
+                  {d.code}
                 </SelectItem>
               ))}
             </SelectContent>
@@ -522,19 +588,10 @@ export default function StudentsPage() {
           </Select>
         </div>
 
-        {/* Section filter */}
-        <Input
-          value={filterSection}
-          onChange={(e) => setFilterSection(e.target.value.toUpperCase())}
-          placeholder="Section"
-          className="h-8 text-sm w-24"
-          maxLength={4}
-          data-ocid="students.section_filter.input"
-        />
-
         {/* Clear filters */}
         {hasActiveFilters && (
           <Button
+            type="button"
             variant="ghost"
             size="sm"
             className="h-8 text-muted-foreground hover:text-foreground gap-1"
@@ -598,8 +655,20 @@ export default function StudentsPage() {
                               : "No students have been added yet."}
                           </p>
                         </div>
+                        {isHOD && !hasActiveFilters && (
+                          <Button
+                            type="button"
+                            size="sm"
+                            onClick={() => setAddOpen(true)}
+                            data-ocid="students.empty_add.button"
+                          >
+                            <Plus className="h-3.5 w-3.5 mr-1" />
+                            Add First Student
+                          </Button>
+                        )}
                         {hasActiveFilters && (
                           <Button
+                            type="button"
                             variant="outline"
                             size="sm"
                             onClick={clearFilters}
@@ -633,7 +702,7 @@ export default function StudentsPage() {
                           {student.name}
                         </td>
                         <td className="px-4 py-2.5 text-muted-foreground truncate max-w-[180px]">
-                          {deptName(student.departmentId)}
+                          {deptLabel(student.departmentId)}
                         </td>
                         <td className="px-4 py-2.5 text-center">
                           <Badge variant="muted">
@@ -642,13 +711,14 @@ export default function StudentsPage() {
                         </td>
                         <td className="px-4 py-2.5 text-center">
                           <span className="inline-flex items-center justify-center h-5 w-5 rounded bg-secondary text-secondary-foreground text-xs font-semibold">
-                            {student.section}
+                            {student.section || "–"}
                           </span>
                         </td>
                         {canEdit && (
                           <td className="px-4 py-2.5">
                             <div className="flex items-center justify-end gap-1">
                               <Button
+                                type="button"
                                 variant="ghost"
                                 size="icon"
                                 className="h-7 w-7 text-muted-foreground hover:text-primary"
@@ -660,6 +730,7 @@ export default function StudentsPage() {
                               </Button>
                               {canDelete && (
                                 <Button
+                                  type="button"
                                   variant="ghost"
                                   size="icon"
                                   className="h-7 w-7 text-muted-foreground hover:text-destructive"
@@ -696,6 +767,7 @@ export default function StudentsPage() {
               </p>
               <div className="flex items-center gap-2">
                 <Button
+                  type="button"
                   variant="outline"
                   size="sm"
                   disabled={safePage === 1}
@@ -709,6 +781,7 @@ export default function StudentsPage() {
                   {safePage} / {totalPages}
                 </span>
                 <Button
+                  type="button"
                   variant="outline"
                   size="sm"
                   disabled={safePage === totalPages}
@@ -728,7 +801,7 @@ export default function StudentsPage() {
       <StudentFormDialog
         open={addOpen}
         onOpenChange={setAddOpen}
-        departments={departments}
+        deptOptions={deptOptions}
         mode="add"
         onSave={(form) => addMutation.mutate(form)}
         isSaving={addMutation.isPending}
@@ -740,7 +813,7 @@ export default function StudentsPage() {
         onOpenChange={(v) => {
           if (!v) setEditTarget(null);
         }}
-        departments={departments}
+        deptOptions={deptOptions}
         initialValues={editTarget ?? undefined}
         mode="edit"
         onSave={(form) => {
@@ -756,7 +829,9 @@ export default function StudentsPage() {
           if (!v) setDeleteTarget(null);
         }}
         title="Remove Student"
-        description={`Are you sure you want to remove ${deleteTarget?.name ?? "this student"}? This action cannot be undone.`}
+        description={`Are you sure you want to remove ${
+          deleteTarget?.name ?? "this student"
+        }? This action cannot be undone.`}
         confirmLabel="Remove Student"
         destructive
         onConfirm={() => {

@@ -4,6 +4,7 @@ import AccessControl "mo:caffeineai-authorization/access-control";
 import Types "../types/marks-management";
 import Common "../types/common";
 import Lib "../lib/marks-management";
+import Principal "mo:core/Principal";
 
 mixin (
   accessControlState : AccessControl.AccessControlState,
@@ -21,36 +22,52 @@ mixin (
 
   // ---- Authorization helpers ----
 
-  func requireRole(caller : Principal, roles : [Types.UserRole]) {
+  func callerRole(caller : Principal) : ?Types.UserRole {
     switch (users.get(caller)) {
-      case (null) { Runtime.trap("Unauthorized: User not registered") };
-      case (?user) {
-        let hasRole = roles.find(func(r) { r == user.role }) != null;
-        if (not hasRole) {
-          Runtime.trap("Unauthorized: Insufficient role");
-        };
+      case null { null };
+      case (?u)  { ?u.role };
+    };
+  };
+
+  func requireRole(caller : Principal, allowed : [Types.UserRole]) {
+    switch (callerRole(caller)) {
+      case null { Runtime.trap("Not registered") };
+      case (?role) {
+        let ok = allowed.any(func(r) {
+          switch (r, role) {
+            case (#HOD,          #HOD)          true;
+            case (#ClassTeacher, #ClassTeacher) true;
+            case (#SubjectTeacher, #SubjectTeacher) true;
+            case (#Student,      #Student)      true;
+            case _ false;
+          };
+        });
+        if (not ok) Runtime.trap("Unauthorized");
       };
     };
   };
 
   func isHOD(caller : Principal) : Bool {
-    switch (users.get(caller)) {
-      case (?u) { u.role == #HOD };
-      case (null) { false };
+    switch (callerRole(caller)) {
+      case (?(#HOD)) true;
+      case _ false;
     };
   };
 
   func isHODOrClassTeacher(caller : Principal) : Bool {
-    switch (users.get(caller)) {
-      case (?u) { u.role == #HOD or u.role == #ClassTeacher };
-      case (null) { false };
+    switch (callerRole(caller)) {
+      case (?(#HOD))          true;
+      case (?(#ClassTeacher)) true;
+      case _ false;
     };
   };
 
   func isTeacher(caller : Principal) : Bool {
-    switch (users.get(caller)) {
-      case (?u) { u.role == #HOD or u.role == #ClassTeacher or u.role == #SubjectTeacher };
-      case (null) { false };
+    switch (callerRole(caller)) {
+      case (?(#HOD))            true;
+      case (?(#ClassTeacher))   true;
+      case (?(#SubjectTeacher)) true;
+      case _ false;
     };
   };
 
@@ -61,28 +78,29 @@ mixin (
   };
 
   public shared ({ caller }) func addDepartment(input : Types.DepartmentInput) : async Common.Result<Common.DepartmentId, Text> {
-    if (not isHOD(caller)) { return #err("Unauthorized: Only HOD can add departments") };
+    requireRole(caller, [#HOD]);
     Lib.addDepartment(departments, deptCounter, input);
   };
 
   // ---- Subject endpoints ----
 
+  /// Returns all subjects when departmentId is null, filtered otherwise.
   public query func getSubjects(departmentId : ?Common.DepartmentId) : async [Types.Subject] {
     Lib.getSubjects(subjects, departmentId);
   };
 
   public shared ({ caller }) func addSubject(input : Types.SubjectInput) : async Common.Result<Common.SubjectId, Text> {
-    if (not isHOD(caller)) { return #err("Unauthorized: Only HOD can add subjects") };
+    requireRole(caller, [#HOD, #ClassTeacher]);
     Lib.addSubject(subjects, subjectCounter, input);
   };
 
   public shared ({ caller }) func updateSubject(id : Common.SubjectId, input : Types.SubjectInput) : async Common.Result<(), Text> {
-    if (not isHOD(caller)) { return #err("Unauthorized: Only HOD can update subjects") };
+    requireRole(caller, [#HOD, #ClassTeacher]);
     Lib.updateSubject(subjects, id, input);
   };
 
   public shared ({ caller }) func deleteSubject(id : Common.SubjectId) : async Common.Result<(), Text> {
-    if (not isHOD(caller)) { return #err("Unauthorized: Only HOD can delete subjects") };
+    requireRole(caller, [#HOD]);
     Lib.deleteSubject(subjects, id);
   };
 
@@ -97,32 +115,35 @@ mixin (
   };
 
   public shared ({ caller }) func addStudent(input : Types.StudentInput) : async Common.Result<Common.StudentId, Text> {
-    if (not isHODOrClassTeacher(caller)) { return #err("Unauthorized: Only HOD or Class Teacher can add students") };
+    requireRole(caller, [#HOD, #ClassTeacher]);
     Lib.addStudent(students, studentCounter, input);
   };
 
   public shared ({ caller }) func updateStudent(id : Common.StudentId, input : Types.StudentInput) : async Common.Result<(), Text> {
-    if (not isHODOrClassTeacher(caller)) { return #err("Unauthorized: Only HOD or Class Teacher can update students") };
+    requireRole(caller, [#HOD, #ClassTeacher]);
     Lib.updateStudent(students, id, input);
   };
 
   public shared ({ caller }) func deleteStudent(id : Common.StudentId) : async Common.Result<(), Text> {
-    if (not isHOD(caller)) { return #err("Unauthorized: Only HOD can delete students") };
+    requireRole(caller, [#HOD]);
     Lib.deleteStudent(students, id);
   };
 
   // ---- Marks entry endpoints ----
 
+  /// Returns marks entries filtered by subject, midType, and optionally departmentId/semester/section.
   public query func getMarksEntries(
     subjectId : Common.SubjectId,
     midType : Types.MidType,
-    section : Text,
+    departmentId : ?Common.DepartmentId,
+    semester : ?Nat,
+    section : ?Text,
   ) : async [Types.MarksEntry] {
-    Lib.getMarksEntries(marksEntries, students, subjectId, midType, section);
+    Lib.getMarksEntries(marksEntries, students, subjectId, midType, departmentId, semester, section);
   };
 
   public shared ({ caller }) func saveMarksEntry(entry : Types.MarksEntryInput) : async Common.Result<(), Text> {
-    if (not isTeacher(caller)) { return #err("Unauthorized: Only teachers can enter marks") };
+    requireRole(caller, [#HOD, #ClassTeacher, #SubjectTeacher]);
     Lib.saveMarksEntry(marksEntries, entry, caller);
   };
 
@@ -131,7 +152,7 @@ mixin (
     midType : Types.MidType,
     section : Text,
   ) : async Common.Result<(), Text> {
-    if (not isTeacher(caller)) { return #err("Unauthorized: Only teachers can submit marks") };
+    requireRole(caller, [#HOD, #ClassTeacher, #SubjectTeacher]);
     Lib.submitMarksForApproval(marksEntries, students, subjectId, midType, section, caller);
   };
 
@@ -142,7 +163,7 @@ mixin (
     midType : Types.MidType,
     section : Text,
   ) : async Common.Result<(), Text> {
-    if (not isHODOrClassTeacher(caller)) { return #err("Unauthorized: Only HOD or Class Teacher can approve marks") };
+    requireRole(caller, [#HOD, #ClassTeacher]);
     Lib.approveMarks(marksEntries, students, subjectId, midType, section, caller);
   };
 
@@ -152,36 +173,31 @@ mixin (
     section : Text,
     reason : Text,
   ) : async Common.Result<(), Text> {
-    if (not isHODOrClassTeacher(caller)) { return #err("Unauthorized: Only HOD or Class Teacher can reject marks") };
+    requireRole(caller, [#HOD, #ClassTeacher]);
     Lib.rejectMarks(marksEntries, students, subjectId, midType, section, reason, caller);
   };
 
   public query ({ caller }) func getPendingApprovals() : async [Types.SubmissionSummary] {
-    if (not isHODOrClassTeacher(caller)) { Runtime.trap("Unauthorized: Only HOD or Class Teacher can view pending approvals") };
+    requireRole(caller, [#HOD, #ClassTeacher]);
     Lib.getPendingApprovals(marksEntries, subjects, students);
   };
 
   // ---- Student view endpoints ----
 
   public query ({ caller }) func getStudentMarks(studentId : Common.StudentId) : async [Types.StudentMarksView] {
-    // Students can only view their own marks; teachers can view any
-    switch (users.get(caller)) {
-      case (null) { Runtime.trap("Unauthorized: User not registered") };
-      case (?user) {
-        switch (user.role) {
-          case (#Student) {
-            // Find student record linked to this principal
-            let myStudent = students.values().find(func(s) { s.userId == caller });
-            switch (myStudent) {
-              case (null) { Runtime.trap("Unauthorized: No student record linked to your account") };
-              case (?s) {
-                if (s.id != studentId) { Runtime.trap("Unauthorized: Can only view your own marks") };
-              };
-            };
+    // Students can only see their own marks; teachers/HOD can see any
+    switch (callerRole(caller)) {
+      case (?(#Student)) {
+        // Verify caller owns this student record
+        switch (students.get(studentId)) {
+          case null { Runtime.trap("Student not found") };
+          case (?student) {
+            if (not Principal.equal(student.userId, caller)) Runtime.trap("Unauthorized");
           };
-          case (_) {}; // Teachers and HOD can view any student
         };
       };
+      case null { Runtime.trap("Not registered") };
+      case _ {}; // teachers + HOD can see any
     };
     Lib.getStudentMarks(marksEntries, subjects, studentId);
   };
@@ -193,7 +209,7 @@ mixin (
   };
 
   public query ({ caller }) func getAnalytics() : async Types.AnalyticsSummary {
-    if (not isHOD(caller)) { Runtime.trap("Unauthorized: Only HOD can view analytics") };
+    requireRole(caller, [#HOD, #ClassTeacher]);
     Lib.getAnalytics(students, subjects, departments, marksEntries);
   };
 
@@ -212,24 +228,24 @@ mixin (
     Lib.registerUser(users, caller, username, name, role, departmentId);
   };
 
-  // ---- Faculty endpoints (HOD only) ----
+  // ---- Faculty endpoints ----
 
   public query func getFaculty() : async [Types.Faculty] {
     Lib.getFaculty(faculty);
   };
 
   public shared ({ caller }) func addFaculty(input : Types.FacultyInput) : async Common.Result<Common.FacultyId, Text> {
-    if (not isHOD(caller)) { return #err("Unauthorized: Only HOD can add faculty") };
+    requireRole(caller, [#HOD]);
     Lib.addFaculty(faculty, facultyCounter, input);
   };
 
   public shared ({ caller }) func updateFaculty(id : Common.FacultyId, input : Types.FacultyInput) : async Common.Result<(), Text> {
-    if (not isHOD(caller)) { return #err("Unauthorized: Only HOD can update faculty") };
+    requireRole(caller, [#HOD]);
     Lib.updateFaculty(faculty, id, input);
   };
 
   public shared ({ caller }) func deleteFaculty(id : Common.FacultyId) : async Common.Result<(), Text> {
-    if (not isHOD(caller)) { return #err("Unauthorized: Only HOD can delete faculty") };
+    requireRole(caller, [#HOD]);
     Lib.deleteFaculty(faculty, id);
   };
 };

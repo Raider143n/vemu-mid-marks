@@ -1,15 +1,15 @@
 import { ConfirmDialog } from "@/components/ConfirmDialog";
+import Layout from "@/components/Layout";
+import { toast } from "@/components/ToastProvider";
+import { PageSpinner, Spinner } from "@/components/ui/Spinner";
+import { Button } from "@/components/ui/button";
 import {
   Dialog,
   DialogContent,
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from "@/components/ConfirmDialog";
-import Layout from "@/components/Layout";
-import { toast } from "@/components/ToastProvider";
-import { PageSpinner, Spinner } from "@/components/ui/Spinner";
-import { Button } from "@/components/ui/button";
+} from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -28,9 +28,21 @@ import { useNavigate } from "@tanstack/react-router";
 import { Pencil, Plus, Search, Trash2, UserCircle, X } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 
-const PAGE_SIZE = 20;
+const PAGE_SIZE = 10;
 
 const FACULTY_ROLES = ["ClassTeacher", "SubjectTeacher"] as const;
+
+const DEPARTMENTS_LIST = [
+  "CS-IT",
+  "CSE-AI",
+  "EEE",
+  "CSE-A",
+  "CSE-B",
+  "CSE-C",
+  "CSE-D",
+  "ECE",
+  "MECH",
+] as const;
 
 // ── Types ─────────────────────────────────────────────────────────────────
 
@@ -178,16 +190,24 @@ function FacultyFormDialog({
 
           {/* Department */}
           <div className="space-y-1.5">
-            <Label htmlFor="ff-dept">
+            <Label>
               Department <span className="text-destructive">*</span>
             </Label>
-            <Input
-              id="ff-dept"
+            <Select
               value={form.department}
-              onChange={(e) => set("department", e.target.value)}
-              placeholder="e.g. Computer Science & Engineering"
-              data-ocid="faculty_form.department.input"
-            />
+              onValueChange={(v) => set("department", v)}
+            >
+              <SelectTrigger data-ocid="faculty_form.department.select">
+                <SelectValue placeholder="Select department" />
+              </SelectTrigger>
+              <SelectContent>
+                {DEPARTMENTS_LIST.map((dept) => (
+                  <SelectItem key={dept} value={dept}>
+                    {dept}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
           </div>
 
           {/* Role */}

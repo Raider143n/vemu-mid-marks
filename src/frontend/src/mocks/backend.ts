@@ -26,12 +26,15 @@ const students: Student[] = [
   { id: BigInt(5), rollNumber: "CSE005", name: "Suresh Babu", departmentId: BigInt(1), semester: BigInt(3), section: "Section A", userId: mockPrincipal },
 ];
 
+const qm: import("../backend").QuestionMarks = { q1a: BigInt(4), q1b: BigInt(4), q2a: BigInt(3), q2b: BigInt(3), q3a: BigInt(3), q3b: BigInt(3) };
+const dm: import("../backend").DescriptiveMarks = { des30: BigInt(20), des15: BigInt(10), sha10: BigInt(7), asg5: BigInt(4) };
+
 const marksEntries: MarksEntry[] = [
-  { studentId: BigInt(1), subjectId: BigInt(1), midType: MidType.Mid1, questionMarks: BigInt(20), assignmentMarks: BigInt(4), total: BigInt(24), submissionStatus: SubmissionStatus.Approved, submittedBy: mockPrincipal, approvedBy: mockPrincipal },
-  { studentId: BigInt(2), subjectId: BigInt(1), midType: MidType.Mid1, questionMarks: BigInt(18), assignmentMarks: BigInt(5), total: BigInt(23), submissionStatus: SubmissionStatus.Approved, submittedBy: mockPrincipal, approvedBy: mockPrincipal },
-  { studentId: BigInt(3), subjectId: BigInt(1), midType: MidType.Mid1, questionMarks: BigInt(22), assignmentMarks: BigInt(3), total: BigInt(25), submissionStatus: SubmissionStatus.Submitted, submittedBy: mockPrincipal },
-  { studentId: BigInt(4), subjectId: BigInt(1), midType: MidType.Mid1, questionMarks: BigInt(15), assignmentMarks: BigInt(4), total: BigInt(19), submissionStatus: SubmissionStatus.Draft, submittedBy: mockPrincipal },
-  { studentId: BigInt(5), subjectId: BigInt(1), midType: MidType.Mid1, questionMarks: BigInt(17), assignmentMarks: BigInt(3), total: BigInt(20), submissionStatus: SubmissionStatus.Draft, submittedBy: mockPrincipal },
+  { studentId: BigInt(1), subjectId: BigInt(1), midType: MidType.Mid1, questionMarks: qm, descriptiveMarks: dm, totalMarks: BigInt(24), submissionStatus: SubmissionStatus.Approved, submittedBy: mockPrincipal, approvedBy: mockPrincipal, createdAt: BigInt(Date.now()), updatedAt: BigInt(Date.now()) },
+  { studentId: BigInt(2), subjectId: BigInt(1), midType: MidType.Mid1, questionMarks: qm, descriptiveMarks: dm, totalMarks: BigInt(23), submissionStatus: SubmissionStatus.Approved, submittedBy: mockPrincipal, approvedBy: mockPrincipal, createdAt: BigInt(Date.now()), updatedAt: BigInt(Date.now()) },
+  { studentId: BigInt(3), subjectId: BigInt(1), midType: MidType.Mid1, questionMarks: qm, descriptiveMarks: dm, totalMarks: BigInt(25), submissionStatus: SubmissionStatus.Submitted, submittedBy: mockPrincipal, createdAt: BigInt(Date.now()), updatedAt: BigInt(Date.now()) },
+  { studentId: BigInt(4), subjectId: BigInt(1), midType: MidType.Mid1, questionMarks: qm, descriptiveMarks: dm, totalMarks: BigInt(19), submissionStatus: SubmissionStatus.Draft, submittedBy: mockPrincipal, createdAt: BigInt(Date.now()), updatedAt: BigInt(Date.now()) },
+  { studentId: BigInt(5), subjectId: BigInt(1), midType: MidType.Mid1, questionMarks: qm, descriptiveMarks: dm, totalMarks: BigInt(20), submissionStatus: SubmissionStatus.Draft, submittedBy: mockPrincipal, createdAt: BigInt(Date.now()), updatedAt: BigInt(Date.now()) },
 ];
 
 const analyticsData: AnalyticsSummary = {
@@ -71,7 +74,7 @@ const classReport: ClassReport = {
 
 const studentMarksViews: StudentMarksView[] = [
   { subjectId: BigInt(1), subjectName: "Data Structures", mid1: marksEntries[0], finalMarks: { studentId: BigInt(1), subjectId: BigInt(1), mid1Total: BigInt(24), mid2Total: BigInt(22), finalMark: BigInt(23) } },
-  { subjectId: BigInt(2), subjectName: "Operating Systems", mid1: { ...marksEntries[0], subjectId: BigInt(2), questionMarks: BigInt(19), total: BigInt(23) } },
+  { subjectId: BigInt(2), subjectName: "Operating Systems", mid1: { ...marksEntries[0], subjectId: BigInt(2), totalMarks: BigInt(23) } },
 ];
 
 export const mockBackend: backendInterface = {

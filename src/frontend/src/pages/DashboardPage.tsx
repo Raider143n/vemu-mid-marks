@@ -1,17 +1,18 @@
+import type { AnalyticsSummary, ClassReport, Subject } from "@/backend";
 import Layout from "@/components/Layout";
 import { PageSpinner } from "@/components/ui/Spinner";
-import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useBackendActor } from "@/hooks/useBackendActor";
 import { useAuth } from "@/lib/auth";
-import type { AnalyticsSummary, ClassReport, Subject } from "@/lib/types";
 import { UserRole } from "@/lib/types";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
 import {
   AlertCircle,
   BookOpen,
+  Building2,
   CheckCircle2,
+  ClipboardEdit,
   Clock,
   GraduationCap,
   TrendingUp,
@@ -97,7 +98,12 @@ function FilterRow({
   section,
   onSubjectChange,
   onSectionChange,
-}: FilterRowProps) {
+  semester,
+  onSemesterChange,
+}: FilterRowProps & {
+  semester: string;
+  onSemesterChange: (v: string) => void;
+}) {
   const sections = ["A", "B", "C", "D"];
   const semesters = ["1", "2", "3", "4", "5", "6", "7", "8"];
 
@@ -136,8 +142,8 @@ function FilterRow({
 
       <select
         data-ocid="dashboard.semester_select"
-        value=""
-        onChange={() => {}}
+        value={semester}
+        onChange={(e) => onSemesterChange(e.target.value)}
         className="input-institutional text-sm min-w-[140px]"
       >
         <option value="">All Semesters</option>
@@ -273,7 +279,6 @@ const PLACEHOLDER_BARS = [
   { range: "11–15", count: 9 },
   { range: "16–20", count: 12 },
   { range: "21–25", count: 8 },
-  { range: "26–30", count: 4 },
 ];
 
 function buildDistribution(report: ClassReport | null) {
@@ -285,12 +290,11 @@ function buildDistribution(report: ClassReport | null) {
     "11–15": 0,
     "16–20": 0,
     "21–25": 0,
-    "26–30": 0,
   };
 
   for (const entry of report.entries) {
-    const mid1 = entry.mid1Entry ? Number(entry.mid1Entry.total) : null;
-    const mid2 = entry.mid2Entry ? Number(entry.mid2Entry.total) : null;
+    const mid1 = entry.mid1Entry ? Number(entry.mid1Entry.totalMarks) : null;
+    const mid2 = entry.mid2Entry ? Number(entry.mid2Entry.totalMarks) : null;
     const best =
       mid1 !== null && mid2 !== null
         ? Math.max(mid1, mid2)
@@ -300,8 +304,7 @@ function buildDistribution(report: ClassReport | null) {
     else if (best <= 10) buckets["6–10"]++;
     else if (best <= 15) buckets["11–15"]++;
     else if (best <= 20) buckets["16–20"]++;
-    else if (best <= 25) buckets["21–25"]++;
-    else buckets["26–30"]++;
+    else buckets["21–25"]++;
   }
 
   return Object.entries(buckets).map(([range, count]) => ({ range, count }));
@@ -523,11 +526,11 @@ function buildPerformanceRows(report: ClassReport | null): PerformanceRow[] {
 
   for (const e of report.entries) {
     if (e.mid1Entry) {
-      mid1Sum += Number(e.mid1Entry.total);
+      mid1Sum += Number(e.mid1Entry.totalMarks);
       mid1Count++;
     }
     if (e.mid2Entry) {
-      mid2Sum += Number(e.mid2Entry.total);
+      mid2Sum += Number(e.mid2Entry.totalMarks);
       mid2Count++;
     }
   }
@@ -560,6 +563,7 @@ export default function DashboardPage() {
 
   const [selectedSubjectId, setSelectedSubjectId] = useState("");
   const [selectedSection, setSelectedSection] = useState("");
+  const [selectedSemester, setSelectedSemester] = useState("");
 
   useEffect(() => {
     if (!authLoading && !user) navigate({ to: "/" });
@@ -660,6 +664,14 @@ export default function DashboardPage() {
       ocid: "dashboard.card_subjects",
     },
     {
+      icon: <Building2 className="w-5 h-5" />,
+      label: "Total Departments",
+      value: analytics ? Number(analytics.totalDepartments) : "—",
+      colorClass: "text-accent",
+      bgClass: "bg-accent/10",
+      ocid: "dashboard.card_departments",
+    },
+    {
       icon: <Clock className="w-5 h-5" />,
       label: "Pending Approvals",
       value: analytics ? Number(analytics.pendingApprovals) : "—",
@@ -669,11 +681,11 @@ export default function DashboardPage() {
     },
     {
       icon: <CheckCircle2 className="w-5 h-5" />,
-      label: "Approved Submissions",
-      value: analytics ? Number(analytics.approvedSubmissions) : "—",
+      label: "Overall Pass Rate",
+      value: analytics ? `${Number(analytics.overallPassRate)}%` : "—",
       colorClass: "text-chart-2",
       bgClass: "bg-chart-2/10",
-      ocid: "dashboard.card_approved",
+      ocid: "dashboard.card_passrate",
     },
   ];
 
@@ -695,7 +707,7 @@ export default function DashboardPage() {
         {/* Summary Cards */}
         <section
           data-ocid="dashboard.summary_section"
-          className="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-4 gap-4"
+          className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4"
         >
           {summaryCards.map((card) => (
             <SummaryCard key={card.ocid} {...card} loading={analyticsLoading} />
@@ -708,33 +720,63 @@ export default function DashboardPage() {
             <h2 className="text-sm font-semibold text-muted-foreground uppercase tracking-wide mb-3">
               Quick Actions
             </h2>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div className="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-4 gap-3">
               <Link to="/students" data-ocid="dashboard.quick_add_student.link">
-                <div className="bg-card border border-border rounded-md p-4 flex items-center gap-4 shadow-sm hover:border-primary/40 hover:shadow-md transition-smooth cursor-pointer group">
-                  <div className="bg-primary/10 text-primary p-3 rounded-md flex-shrink-0 group-hover:bg-primary/20 transition-smooth">
+                <div className="bg-card border border-border rounded-md p-4 flex items-center gap-3 shadow-sm hover:border-primary/40 hover:shadow-md transition-smooth cursor-pointer group">
+                  <div className="bg-primary/10 text-primary p-2.5 rounded-md flex-shrink-0 group-hover:bg-primary/20 transition-smooth">
                     <UserPlus className="w-5 h-5" />
                   </div>
                   <div className="min-w-0">
                     <p className="font-semibold font-display text-foreground text-sm">
                       Add Student
                     </p>
-                    <p className="text-xs text-muted-foreground mt-0.5 truncate">
-                      Enroll a new student into a department
+                    <p className="text-xs text-muted-foreground mt-0.5 truncate hidden sm:block">
+                      Enroll a new student
                     </p>
                   </div>
                 </div>
               </Link>
               <Link to="/faculty" data-ocid="dashboard.quick_add_faculty.link">
-                <div className="bg-card border border-border rounded-md p-4 flex items-center gap-4 shadow-sm hover:border-chart-1/40 hover:shadow-md transition-smooth cursor-pointer group">
-                  <div className="bg-chart-1/10 text-chart-1 p-3 rounded-md flex-shrink-0 group-hover:bg-chart-1/20 transition-smooth">
+                <div className="bg-card border border-border rounded-md p-4 flex items-center gap-3 shadow-sm hover:border-chart-1/40 hover:shadow-md transition-smooth cursor-pointer group">
+                  <div className="bg-chart-1/10 text-chart-1 p-2.5 rounded-md flex-shrink-0 group-hover:bg-chart-1/20 transition-smooth">
                     <GraduationCap className="w-5 h-5" />
                   </div>
                   <div className="min-w-0">
                     <p className="font-semibold font-display text-foreground text-sm">
                       Add Faculty
                     </p>
-                    <p className="text-xs text-muted-foreground mt-0.5 truncate">
-                      Register a new faculty member
+                    <p className="text-xs text-muted-foreground mt-0.5 truncate hidden sm:block">
+                      Register faculty member
+                    </p>
+                  </div>
+                </div>
+              </Link>
+              <Link to="/subjects" data-ocid="dashboard.quick_add_subject.link">
+                <div className="bg-card border border-border rounded-md p-4 flex items-center gap-3 shadow-sm hover:border-accent/40 hover:shadow-md transition-smooth cursor-pointer group">
+                  <div className="bg-accent/10 text-accent p-2.5 rounded-md flex-shrink-0 group-hover:bg-accent/20 transition-smooth">
+                    <BookOpen className="w-5 h-5" />
+                  </div>
+                  <div className="min-w-0">
+                    <p className="font-semibold font-display text-foreground text-sm">
+                      Add Subject
+                    </p>
+                    <p className="text-xs text-muted-foreground mt-0.5 truncate hidden sm:block">
+                      Add a new subject
+                    </p>
+                  </div>
+                </div>
+              </Link>
+              <Link to="/marks" data-ocid="dashboard.quick_marks_entry.link">
+                <div className="bg-card border border-border rounded-md p-4 flex items-center gap-3 shadow-sm hover:border-chart-5/40 hover:shadow-md transition-smooth cursor-pointer group">
+                  <div className="bg-chart-5/10 text-chart-5 p-2.5 rounded-md flex-shrink-0 group-hover:bg-chart-5/20 transition-smooth">
+                    <ClipboardEdit className="w-5 h-5" />
+                  </div>
+                  <div className="min-w-0">
+                    <p className="font-semibold font-display text-foreground text-sm">
+                      Marks Entry
+                    </p>
+                    <p className="text-xs text-muted-foreground mt-0.5 truncate hidden sm:block">
+                      Enter student marks
                     </p>
                   </div>
                 </div>
@@ -751,6 +793,8 @@ export default function DashboardPage() {
             section={selectedSection}
             onSubjectChange={setSelectedSubjectId}
             onSectionChange={setSelectedSection}
+            semester={selectedSemester}
+            onSemesterChange={setSelectedSemester}
           />
         </section>
 

@@ -5,6 +5,8 @@ type DepartmentId__275990220 = Nat;
 type DepartmentId__450401884 = DepartmentId__275990220;
 type Department__900084054 =
   {code : Text; id : DepartmentId__450401884; name : Text};
+type DescriptiveMarks__301592990 =
+  {asg5 : Nat; des15 : Nat; des30 : Nat; sha10 : Nat};
 type FacultyId__16087170 = FacultyId__677689694;
 type FacultyId__677689694 = Nat;
 type Faculty__130494707 =
@@ -28,22 +30,26 @@ type Map__605269027<K, V> = Map__158565046<K, V>;
 type MarksEntry__658942277 =
   {
     approvedBy : ?Principal;
-    assignmentMarks : Nat;
+    createdAt : Timestamp__530483726;
+    descriptiveMarks : DescriptiveMarks__301592990;
     lockedAt : ?Timestamp__530483726;
     midType : MidType__955542976;
-    questionMarks : Nat;
+    questionMarks : QuestionMarks__383583682;
     rejectionReason : ?Text;
     studentId : StudentId__442378257;
     subjectId : SubjectId__665492772;
     submissionStatus : SubmissionStatus__124934916;
     submittedBy : Principal;
-    total : Nat
+    totalMarks : Nat;
+    updatedAt : Timestamp__530483726
   };
 type MidType__955542976 = {#Mid1; #Mid2};
 type Nat__490723111 = Nat__920180692;
 type Nat__920180692 = Nat;
 type Node__46230540<K, V> =
   {#internal : Internal__8484328<K, V>; #leaf : Leaf__809889148<K, V>};
+type QuestionMarks__383583682 =
+  {q1a : Nat; q1b : Nat; q2a : Nat; q2b : Nat; q3a : Nat; q3b : Nat};
 type StudentId__442378257 = StudentId__585118929;
 type StudentId__585118929 = Nat;
 type Student__577997385 =

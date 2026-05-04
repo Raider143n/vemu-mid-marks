@@ -4,14 +4,7 @@ import { UserRole } from "@/lib/types";
 import { useInternetIdentity } from "@caffeineai/core-infrastructure";
 import * as Select from "@radix-ui/react-select";
 import { useNavigate } from "@tanstack/react-router";
-import {
-  Check,
-  ChevronDown,
-  Eye,
-  EyeOff,
-  Loader2,
-  ShieldCheck,
-} from "lucide-react";
+import { Check, ChevronDown, Loader2, ShieldCheck } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 
@@ -43,11 +36,10 @@ function getDefaultRoute(role: UserRole): string {
 // LoginPage
 // ---------------------------------------------------------------------------
 
-interface FormErrors {
+interface RegFormErrors {
   username?: string;
-  password?: string;
-  role?: string;
   name?: string;
+  role?: string;
 }
 
 export default function LoginPage() {
@@ -58,38 +50,35 @@ export default function LoginPage() {
     login: iiLogin,
   } = useInternetIdentity();
   const { actor, isFetching: actorLoading } = useBackendActor();
-  const { setUser, user, loginWithDemo } = useAuth();
+  const { setUser, user } = useAuth();
   const navigate = useNavigate();
 
-  // step: "credentials" = username/password form, "register" = first-time profile setup
-  const [step, setStep] = useState<"credentials" | "register">("credentials");
+  // step: "login" = role-select + II button, "register" = first-time profile setup
+  const [step, setStep] = useState<"login" | "register">("login");
 
-  // credentials form state
-  const [username, setUsername] = useState("");
-  const [password, setPassword] = useState("");
+  // login form state
   const [role, setRole] = useState<UserRole>(UserRole.HOD);
   const [rememberMe, setRememberMe] = useState(false);
-  const [showPassword, setShowPassword] = useState(false);
-  const [errors, setErrors] = useState<FormErrors>({});
+  const [loginError, setLoginError] = useState("");
   const [submitting, setSubmitting] = useState(false);
 
   // registration form state
   const [regName, setRegName] = useState("");
   const [regUsername, setRegUsername] = useState("");
   const [regRole, setRegRole] = useState<UserRole>(UserRole.Student);
-  const [regErrors, setRegErrors] = useState<FormErrors>({});
+  const [regErrors, setRegErrors] = useState<RegFormErrors>({});
 
   const profileChecked = useRef(false);
-  const pendingCredentials = useRef<{
-    username: string;
-    role: UserRole;
-  } | null>(null);
+  const pendingRole = useRef<UserRole>(UserRole.HOD);
 
-  // Load remembered username
+  // Load remembered role
   useEffect(() => {
-    const remembered = localStorage.getItem("vemu_remembered_user");
-    if (remembered) {
-      setUsername(remembered);
+    const remembered = localStorage.getItem("vemu_remembered_role");
+    if (
+      remembered &&
+      Object.values(UserRole).includes(remembered as UserRole)
+    ) {
+      setRole(remembered as UserRole);
       setRememberMe(true);
     }
   }, []);
@@ -101,7 +90,7 @@ export default function LoginPage() {
     }
   }, [user, navigate]);
 
-  // Once II authenticated + actor ready → check/fetch profile (only for II sessions)
+  // Once II authenticated + actor ready → check/fetch profile
   useEffect(() => {
     if (
       !iiAuthenticated ||
@@ -121,74 +110,42 @@ export default function LoginPage() {
         navigate({ to: getDefaultRoute(profile.role) });
       })
       .catch(() => {
-        // First time: pre-fill register form with pending credentials
-        if (pendingCredentials.current) {
-          setRegUsername(pendingCredentials.current.username);
-          setRegRole(pendingCredentials.current.role);
-        }
+        // First time: pre-fill register form with selected role
+        setRegRole(pendingRole.current);
         setStep("register");
       });
   }, [iiAuthenticated, actorLoading, actor, user, setUser, navigate]);
 
   // ---------------------------------------------------------------------------
-  // Validation
+  // Handlers
   // ---------------------------------------------------------------------------
 
-  function validateCredentialsForm(): boolean {
-    const newErrors: FormErrors = {};
-    if (!username.trim()) newErrors.username = "Username or email is required.";
-    if (!password.trim()) newErrors.password = "Password is required.";
-    setErrors(newErrors);
-    return Object.keys(newErrors).length === 0;
+  function handleLogin(e: React.FormEvent) {
+    e.preventDefault();
+    setLoginError("");
+
+    if (rememberMe) {
+      localStorage.setItem("vemu_remembered_role", role);
+    } else {
+      localStorage.removeItem("vemu_remembered_role");
+    }
+
+    pendingRole.current = role;
+
+    try {
+      iiLogin();
+    } catch {
+      setLoginError("Login failed. Please try again.");
+    }
   }
 
   function validateRegisterForm(): boolean {
-    const newErrors: FormErrors = {};
+    const newErrors: RegFormErrors = {};
     if (!regName.trim()) newErrors.name = "Full name is required.";
     if (!regUsername.trim()) newErrors.username = "Username is required.";
     if (!regRole) newErrors.role = "Please select a role.";
     setRegErrors(newErrors);
     return Object.keys(newErrors).length === 0;
-  }
-
-  // ---------------------------------------------------------------------------
-  // Handlers
-  // ---------------------------------------------------------------------------
-
-  function handleForgotPassword(e: React.MouseEvent) {
-    e.preventDefault();
-    toast.info("Please contact the administrator to reset your password.");
-  }
-
-  async function handleCredentialsSubmit(e: React.FormEvent) {
-    e.preventDefault();
-    if (!validateCredentialsForm()) return;
-
-    if (rememberMe) {
-      localStorage.setItem("vemu_remembered_user", username);
-    } else {
-      localStorage.removeItem("vemu_remembered_user");
-    }
-
-    setSubmitting(true);
-
-    try {
-      // Try demo credentials first — no Internet Identity required
-      const demoResult = loginWithDemo(username, password);
-      if (demoResult) {
-        toast.success(`Welcome, ${demoResult.name}!`);
-        navigate({ to: getDefaultRoute(demoResult.role) });
-        return;
-      }
-
-      // Not a demo credential — use Internet Identity
-      pendingCredentials.current = { username, role };
-      iiLogin();
-    } catch {
-      toast.error("Login failed. Please try again.");
-    } finally {
-      setSubmitting(false);
-    }
   }
 
   async function handleRegister(e: React.FormEvent) {
@@ -213,7 +170,7 @@ export default function LoginPage() {
     }
   }
 
-  const isButtonDisabled = submitting || isInitializing || isLoggingIn;
+  const isSignInDisabled = submitting || isInitializing || isLoggingIn;
 
   // ---------------------------------------------------------------------------
   // Render
@@ -233,56 +190,61 @@ export default function LoginPage() {
     >
       {/* Dark overlay for readability */}
       <div
-        className="absolute inset-0 bg-black/50 pointer-events-none"
+        className="absolute inset-0 bg-black/60 pointer-events-none"
         aria-hidden="true"
       />
 
-      {/* Card */}
-      <div className="relative z-10 w-full max-w-md bg-card border border-border rounded-xl shadow-2xl overflow-hidden">
+      {/* Login Card */}
+      <div className="relative z-10 w-full max-w-md bg-white border border-border/30 rounded-xl shadow-2xl overflow-hidden">
         {/* Institution header band */}
-        <div className="bg-primary px-6 py-5 text-center">
+        <div
+          className="px-6 py-5 text-center"
+          style={{ background: "oklch(0.30 0.14 240)" }}
+        >
           <div className="flex justify-center mb-3">
             <img
               src="/assets/vemu-circle-logo.png"
               alt="VEMU Institute of Technology"
-              className="h-20 w-20 object-contain rounded-full bg-white/10 p-1"
+              className="h-20 w-20 object-contain rounded-full border-2 border-white/30 bg-white/10 p-1"
             />
           </div>
-          <h1 className="text-lg font-display font-bold text-primary-foreground leading-tight">
+          <h1 className="text-base font-bold text-white leading-snug">
             VEMU Institute of Technology (Autonomous)
           </h1>
-          <p className="text-xs text-primary-foreground/75 mt-0.5">
+          <p className="text-xs text-white/70 mt-0.5">
             P. Kothakota, Chittoor District
           </p>
         </div>
 
         {/* System title bar */}
-        <div className="bg-primary/10 border-b border-primary/20 px-6 py-2.5 text-center">
-          <p className="text-sm font-display font-semibold text-primary tracking-wide">
+        <div
+          className="border-b px-6 py-2.5 text-center"
+          style={{
+            background: "oklch(0.96 0.012 240)",
+            borderColor: "oklch(0.88 0.015 240)",
+          }}
+        >
+          <p
+            className="text-sm font-semibold tracking-wide"
+            style={{ color: "oklch(0.30 0.14 240)" }}
+          >
             Mid Marks Management System
           </p>
         </div>
 
         {/* Form body */}
-        <div className="px-6 pb-6 pt-5">
-          {step === "credentials" ? (
-            <CredentialsForm
-              username={username}
-              setUsername={setUsername}
-              password={password}
-              setPassword={setPassword}
+        <div className="px-6 pb-6 pt-5 bg-white">
+          {step === "login" ? (
+            <LoginForm
               role={role}
               setRole={setRole}
               rememberMe={rememberMe}
               setRememberMe={setRememberMe}
-              showPassword={showPassword}
-              setShowPassword={setShowPassword}
-              errors={errors}
-              isButtonDisabled={isButtonDisabled}
+              loginError={loginError}
+              isDisabled={isSignInDisabled}
               isInitializing={isInitializing}
               isLoggingIn={isLoggingIn}
-              onSubmit={handleCredentialsSubmit}
-              onForgotPassword={handleForgotPassword}
+              onSubmit={handleLogin}
             />
           ) : (
             <RegisterForm
@@ -300,207 +262,71 @@ export default function LoginPage() {
         </div>
       </div>
 
-      {/* Demo credentials hint */}
-      <div className="relative z-10 mt-5 w-full max-w-md">
-        <p className="text-xs text-white/70 mb-2 font-semibold text-center">
-          Demo Credentials
-        </p>
-        <div className="grid grid-cols-1 gap-1.5">
-          {[
-            { role: "HOD", email: "hod@vemu.ac.in", pass: "hod@1234" },
-            {
-              role: "Class Teacher",
-              email: "classteacher@vemu.ac.in",
-              pass: "teacher@1234",
-            },
-            {
-              role: "Subject Teacher",
-              email: "subjectteacher@vemu.ac.in",
-              pass: "subject@1234",
-            },
-            {
-              role: "Student",
-              email: "student@vemu.ac.in",
-              pass: "student@1234",
-            },
-          ].map((c) => (
-            <button
-              key={c.email}
-              type="button"
-              data-ocid={`login.demo_${c.role.toLowerCase().replace(/\s/g, "_")}`}
-              onClick={() => {
-                setUsername(c.email);
-                setPassword(c.pass);
-              }}
-              className="flex items-center justify-between bg-black/30 hover:bg-black/40 border border-white/10 rounded px-3 py-1.5 text-xs text-white/70 hover:text-white/90 transition-colors text-left"
-            >
-              <span className="font-medium text-white/80">{c.role}</span>
-              <span className="font-mono text-white/50">{c.email}</span>
-            </button>
-          ))}
-        </div>
-        <p className="text-xs text-white/40 text-center mt-2">
-          Click a role above to auto-fill, then click Sign In
-        </p>
-      </div>
+      {/* Footer attribution */}
+      <p className="relative z-10 mt-4 text-xs text-white/50">
+        &copy; {new Date().getFullYear()} VEMU Institute of Technology
+      </p>
     </div>
   );
 }
 
 // ---------------------------------------------------------------------------
-// CredentialsForm sub-component
+// LoginForm sub-component
 // ---------------------------------------------------------------------------
 
-interface CredentialsFormProps {
-  username: string;
-  setUsername: (v: string) => void;
-  password: string;
-  setPassword: (v: string) => void;
+interface LoginFormProps {
   role: UserRole;
   setRole: (v: UserRole) => void;
   rememberMe: boolean;
   setRememberMe: (v: boolean) => void;
-  showPassword: boolean;
-  setShowPassword: (v: boolean) => void;
-  errors: FormErrors;
-  isButtonDisabled: boolean;
+  loginError: string;
+  isDisabled: boolean;
   isInitializing: boolean;
   isLoggingIn: boolean;
   onSubmit: (e: React.FormEvent) => void;
-  onForgotPassword: (e: React.MouseEvent) => void;
 }
 
-function CredentialsForm({
-  username,
-  setUsername,
-  password,
-  setPassword,
+function LoginForm({
   role,
   setRole,
   rememberMe,
   setRememberMe,
-  showPassword,
-  setShowPassword,
-  errors,
-  isButtonDisabled,
+  loginError,
+  isDisabled,
   isInitializing,
   isLoggingIn,
   onSubmit,
-  onForgotPassword,
-}: CredentialsFormProps) {
+}: LoginFormProps) {
   return (
     <form onSubmit={onSubmit} noValidate className="space-y-4">
       <div className="mb-1">
-        <h2 className="text-base font-display font-semibold text-foreground">
+        <h2
+          className="text-base font-bold"
+          style={{ color: "oklch(0.20 0.01 240)" }}
+        >
           Sign In
         </h2>
-        <p className="text-xs text-muted-foreground mt-0.5">
-          Enter your credentials to access the portal.
+        <p
+          className="text-xs mt-0.5"
+          style={{ color: "oklch(0.50 0.008 240)" }}
+        >
+          Select your role and sign in with Internet Identity.
         </p>
       </div>
 
-      {/* Username */}
-      <div>
-        <label
-          htmlFor="login-username"
-          className="block text-sm font-medium text-foreground mb-1"
-        >
-          Email / Username
-        </label>
-        <input
-          id="login-username"
-          type="text"
-          value={username}
-          onChange={(e) => setUsername(e.target.value)}
-          placeholder="e.g. hod@vemu.ac.in"
-          autoComplete="username"
-          className={`input-institutional w-full ${errors.username ? "border-destructive ring-1 ring-destructive" : ""}`}
-          data-ocid="login.username_input"
-          aria-describedby={errors.username ? "username-error" : undefined}
-          aria-invalid={!!errors.username}
-        />
-        {errors.username && (
-          <p
-            id="username-error"
-            className="text-destructive text-xs mt-1"
-            data-ocid="login.username_field_error"
-          >
-            {errors.username}
-          </p>
-        )}
-      </div>
-
-      {/* Password */}
-      <div>
-        <div className="flex items-center justify-between mb-1">
-          <label
-            htmlFor="login-password"
-            className="block text-sm font-medium text-foreground"
-          >
-            Password
-          </label>
-          <button
-            type="button"
-            onClick={onForgotPassword}
-            className="text-xs text-primary hover:text-primary/80 transition-colors duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded"
-            data-ocid="login.forgot_password_link"
-          >
-            Forgot Password?
-          </button>
-        </div>
-        <div className="relative">
-          <input
-            id="login-password"
-            type={showPassword ? "text" : "password"}
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            placeholder="Enter your password"
-            autoComplete="current-password"
-            className={`input-institutional w-full pr-10 ${errors.password ? "border-destructive ring-1 ring-destructive" : ""}`}
-            data-ocid="login.password_input"
-            aria-describedby={errors.password ? "password-error" : undefined}
-            aria-invalid={!!errors.password}
-          />
-          <button
-            type="button"
-            onClick={() => setShowPassword(!showPassword)}
-            className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground transition-colors duration-150 focus:outline-none"
-            aria-label={showPassword ? "Hide password" : "Show password"}
-            data-ocid="login.password_toggle"
-          >
-            {showPassword ? (
-              <EyeOff className="h-4 w-4" />
-            ) : (
-              <Eye className="h-4 w-4" />
-            )}
-          </button>
-        </div>
-        {errors.password && (
-          <p
-            id="password-error"
-            className="text-destructive text-xs mt-1"
-            data-ocid="login.password_field_error"
-          >
-            {errors.password}
-          </p>
-        )}
-      </div>
-
-      {/* Role - still shown for II login context */}
+      {/* Role selector */}
       <div>
         <label
           htmlFor="login-role"
-          className="block text-sm font-medium text-foreground mb-1"
+          className="block text-sm font-medium mb-1"
+          style={{ color: "oklch(0.25 0.01 240)" }}
         >
-          Role{" "}
-          <span className="text-xs text-muted-foreground font-normal">
-            (for new Internet Identity accounts)
-          </span>
+          Role
         </label>
         <Select.Root value={role} onValueChange={(v) => setRole(v as UserRole)}>
           <Select.Trigger
             id="login-role"
-            className={`input-institutional w-full flex items-center justify-between cursor-pointer focus:outline-none focus:ring-1 focus:ring-primary ${errors.role ? "border-destructive ring-1 ring-destructive" : ""}`}
+            className="input-institutional w-full flex items-center justify-between cursor-pointer focus:outline-none focus:ring-1 focus:ring-primary"
             aria-label="Select role"
             data-ocid="login.role_select"
           >
@@ -511,7 +337,7 @@ function CredentialsForm({
           </Select.Trigger>
           <Select.Portal>
             <Select.Content
-              className="z-50 min-w-[12rem] bg-card border border-border rounded-md shadow-lg overflow-hidden"
+              className="z-50 min-w-[14rem] bg-white border border-border rounded-md shadow-lg overflow-hidden"
               position="popper"
               sideOffset={4}
             >
@@ -520,11 +346,15 @@ function CredentialsForm({
                   <Select.Item
                     key={opt.value}
                     value={opt.value}
-                    className="flex items-center gap-2 px-3 py-2 text-sm text-foreground rounded cursor-pointer select-none hover:bg-muted focus:bg-muted outline-none data-[highlighted]:bg-muted"
+                    className="flex items-center gap-2 px-3 py-2 text-sm rounded cursor-pointer select-none hover:bg-muted focus:bg-muted outline-none data-[highlighted]:bg-muted"
+                    style={{ color: "oklch(0.20 0.01 240)" }}
                   >
                     <Select.ItemText>{opt.label}</Select.ItemText>
                     <Select.ItemIndicator className="ml-auto">
-                      <Check className="h-3.5 w-3.5 text-primary" />
+                      <Check
+                        className="h-3.5 w-3.5"
+                        style={{ color: "oklch(0.55 0.18 150)" }}
+                      />
                     </Select.ItemIndicator>
                   </Select.Item>
                 ))}
@@ -532,59 +362,77 @@ function CredentialsForm({
             </Select.Content>
           </Select.Portal>
         </Select.Root>
-        {errors.role && (
-          <p
-            className="text-destructive text-xs mt-1"
-            data-ocid="login.role_field_error"
-          >
-            {errors.role}
-          </p>
-        )}
       </div>
 
-      {/* Remember Me */}
+      {/* Remember role */}
       <div className="flex items-center gap-2">
         <input
-          id="remember-me"
+          id="remember-role"
           type="checkbox"
           checked={rememberMe}
           onChange={(e) => setRememberMe(e.target.checked)}
-          className="h-4 w-4 rounded border-input accent-primary cursor-pointer"
+          className="h-4 w-4 rounded border-input cursor-pointer"
+          style={{ accentColor: "oklch(0.30 0.14 240)" }}
           data-ocid="login.remember_me_checkbox"
         />
         <label
-          htmlFor="remember-me"
-          className="text-sm text-muted-foreground cursor-pointer select-none"
+          htmlFor="remember-role"
+          className="text-sm cursor-pointer select-none"
+          style={{ color: "oklch(0.50 0.008 240)" }}
         >
-          Remember Me
+          Remember my role
         </label>
       </div>
 
-      {/* Submit */}
+      {/* Inline error */}
+      {loginError && (
+        <p
+          className="text-destructive text-xs rounded-sm px-3 py-2 bg-destructive/10 border border-destructive/30"
+          data-ocid="login.error_state"
+        >
+          {loginError}
+        </p>
+      )}
+
+      {/* Internet Identity Sign In */}
       <button
         type="submit"
-        disabled={isButtonDisabled}
-        className="button-primary w-full flex items-center justify-center gap-2 py-2.5 mt-1"
+        disabled={isDisabled}
+        className="w-full flex items-center justify-center gap-2 py-2.5 mt-1 rounded-sm font-medium text-sm transition-smooth text-white disabled:opacity-60"
+        style={{ background: "oklch(0.30 0.14 240)" }}
         data-ocid="login.submit_button"
       >
-        {isButtonDisabled ? (
+        {isDisabled ? (
           <>
             <Loader2 className="h-4 w-4 animate-spin" />
             <span>
               {isInitializing
                 ? "Loading..."
                 : isLoggingIn
-                  ? "Signing in..."
+                  ? "Opening Internet Identity..."
                   : "Please wait..."}
             </span>
           </>
         ) : (
           <>
             <ShieldCheck className="h-4 w-4" />
-            <span>Sign In</span>
+            <span>Sign In with Internet Identity</span>
           </>
         )}
       </button>
+
+      <p
+        className="text-center text-xs"
+        style={{ color: "oklch(0.60 0.005 240)" }}
+      >
+        Secured by{" "}
+        <span
+          className="font-semibold"
+          style={{ color: "oklch(0.30 0.14 240)" }}
+        >
+          Internet Identity
+        </span>
+      </p>
     </form>
   );
 }
@@ -600,7 +448,7 @@ interface RegisterFormProps {
   setRegUsername: (v: string) => void;
   regRole: UserRole;
   setRegRole: (v: UserRole) => void;
-  errors: FormErrors;
+  errors: RegFormErrors;
   submitting: boolean;
   onSubmit: (e: React.FormEvent) => void;
 }
@@ -619,11 +467,17 @@ function RegisterForm({
   return (
     <form onSubmit={onSubmit} noValidate className="space-y-4">
       <div className="mb-1">
-        <h2 className="text-base font-display font-semibold text-foreground">
+        <h2
+          className="text-base font-bold"
+          style={{ color: "oklch(0.20 0.01 240)" }}
+        >
           Complete Registration
         </h2>
-        <p className="text-xs text-muted-foreground mt-0.5">
-          First time? Set up your profile to get started.
+        <p
+          className="text-xs mt-0.5"
+          style={{ color: "oklch(0.50 0.008 240)" }}
+        >
+          First time signing in? Set up your profile to get started.
         </p>
       </div>
 
@@ -631,7 +485,8 @@ function RegisterForm({
       <div>
         <label
           htmlFor="reg-name"
-          className="block text-sm font-medium text-foreground mb-1"
+          className="block text-sm font-medium mb-1"
+          style={{ color: "oklch(0.25 0.01 240)" }}
         >
           Full Name
         </label>
@@ -641,7 +496,9 @@ function RegisterForm({
           value={regName}
           onChange={(e) => setRegName(e.target.value)}
           placeholder="e.g. Dr. Ravi Kumar"
-          className={`input-institutional w-full ${errors.name ? "border-destructive ring-1 ring-destructive" : ""}`}
+          className={`input-institutional w-full ${
+            errors.name ? "border-destructive ring-1 ring-destructive" : ""
+          }`}
           data-ocid="register.name_input"
           aria-invalid={!!errors.name}
         />
@@ -659,7 +516,8 @@ function RegisterForm({
       <div>
         <label
           htmlFor="reg-username"
-          className="block text-sm font-medium text-foreground mb-1"
+          className="block text-sm font-medium mb-1"
+          style={{ color: "oklch(0.25 0.01 240)" }}
         >
           Username
         </label>
@@ -669,7 +527,9 @@ function RegisterForm({
           value={regUsername}
           onChange={(e) => setRegUsername(e.target.value)}
           placeholder="e.g. ravi.kumar"
-          className={`input-institutional w-full ${errors.username ? "border-destructive ring-1 ring-destructive" : ""}`}
+          className={`input-institutional w-full ${
+            errors.username ? "border-destructive ring-1 ring-destructive" : ""
+          }`}
           data-ocid="register.username_input"
           aria-invalid={!!errors.username}
         />
@@ -687,7 +547,8 @@ function RegisterForm({
       <div>
         <label
           htmlFor="reg-role"
-          className="block text-sm font-medium text-foreground mb-1"
+          className="block text-sm font-medium mb-1"
+          style={{ color: "oklch(0.25 0.01 240)" }}
         >
           Role
         </label>
@@ -697,7 +558,9 @@ function RegisterForm({
         >
           <Select.Trigger
             id="reg-role"
-            className={`input-institutional w-full flex items-center justify-between cursor-pointer focus:outline-none focus:ring-1 focus:ring-primary ${errors.role ? "border-destructive ring-1 ring-destructive" : ""}`}
+            className={`input-institutional w-full flex items-center justify-between cursor-pointer focus:outline-none focus:ring-1 focus:ring-primary ${
+              errors.role ? "border-destructive ring-1 ring-destructive" : ""
+            }`}
             aria-label="Select role"
             data-ocid="register.role_select"
           >
@@ -708,7 +571,7 @@ function RegisterForm({
           </Select.Trigger>
           <Select.Portal>
             <Select.Content
-              className="z-50 min-w-[12rem] bg-card border border-border rounded-md shadow-lg overflow-hidden"
+              className="z-50 min-w-[14rem] bg-white border border-border rounded-md shadow-lg overflow-hidden"
               position="popper"
               sideOffset={4}
             >
@@ -717,11 +580,15 @@ function RegisterForm({
                   <Select.Item
                     key={opt.value}
                     value={opt.value}
-                    className="flex items-center gap-2 px-3 py-2 text-sm text-foreground rounded cursor-pointer select-none hover:bg-muted focus:bg-muted outline-none data-[highlighted]:bg-muted"
+                    className="flex items-center gap-2 px-3 py-2 text-sm rounded cursor-pointer select-none hover:bg-muted focus:bg-muted outline-none data-[highlighted]:bg-muted"
+                    style={{ color: "oklch(0.20 0.01 240)" }}
                   >
                     <Select.ItemText>{opt.label}</Select.ItemText>
                     <Select.ItemIndicator className="ml-auto">
-                      <Check className="h-3.5 w-3.5 text-primary" />
+                      <Check
+                        className="h-3.5 w-3.5"
+                        style={{ color: "oklch(0.55 0.18 150)" }}
+                      />
                     </Select.ItemIndicator>
                   </Select.Item>
                 ))}
@@ -742,7 +609,8 @@ function RegisterForm({
       <button
         type="submit"
         disabled={submitting}
-        className="button-primary w-full flex items-center justify-center gap-2 py-2.5 mt-1"
+        className="w-full flex items-center justify-center gap-2 py-2.5 mt-1 rounded-sm font-medium text-sm transition-smooth text-white disabled:opacity-60"
+        style={{ background: "oklch(0.30 0.14 240)" }}
         data-ocid="register.submit_button"
       >
         {submitting ? (

@@ -143,7 +143,7 @@ function NavLink({ item }: NavLinkProps) {
           : "text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground",
       )}
     >
-      <Icon className="h-4 w-4 shrink-0" />
+      <Icon className="h-4 w-4 shrink-0 text-green-500" />
       <span className="truncate">{item.label}</span>
     </Link>
   );
@@ -213,7 +213,7 @@ export default function Sidebar({ isOpen, onClose, isMobile }: SidebarProps) {
           data-ocid="nav.logout_button"
           className="flex w-full items-center gap-3 rounded-sm px-3 py-2 text-sm font-medium text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground transition-smooth"
         >
-          <LogOut className="h-4 w-4 shrink-0" />
+          <LogOut className="h-4 w-4 shrink-0 text-green-500" />
           <span>Logout</span>
         </button>
       </div>

@@ -39,6 +39,12 @@ export interface Department {
 }
 export type DepartmentId = bigint;
 export interface DepartmentInput { 'code' : string, 'name' : string }
+export interface DescriptiveMarks {
+  'asg5' : bigint,
+  'sha10' : bigint,
+  'des15' : bigint,
+  'des30' : bigint,
+}
 export interface Faculty {
   'id' : FacultyId,
   'name' : string,
@@ -66,27 +72,37 @@ export interface FinalMarks {
   'mid1Total' : bigint,
 }
 export interface MarksEntry {
-  'total' : bigint,
+  'totalMarks' : bigint,
   'studentId' : StudentId,
   'approvedBy' : [] | [Principal],
+  'createdAt' : Timestamp,
   'rejectionReason' : [] | [string],
   'submittedBy' : Principal,
   'submissionStatus' : SubmissionStatus,
+  'descriptiveMarks' : DescriptiveMarks,
   'midType' : MidType,
+  'updatedAt' : Timestamp,
   'subjectId' : SubjectId,
   'lockedAt' : [] | [Timestamp],
-  'questionMarks' : bigint,
-  'assignmentMarks' : bigint,
+  'questionMarks' : QuestionMarks,
 }
 export interface MarksEntryInput {
   'studentId' : StudentId,
+  'descriptiveMarks' : DescriptiveMarks,
   'midType' : MidType,
   'subjectId' : SubjectId,
-  'questionMarks' : bigint,
-  'assignmentMarks' : bigint,
+  'questionMarks' : QuestionMarks,
 }
 export type MidType = { 'Mid1' : null } |
   { 'Mid2' : null };
+export interface QuestionMarks {
+  'q1a' : bigint,
+  'q1b' : bigint,
+  'q2a' : bigint,
+  'q2b' : bigint,
+  'q3a' : bigint,
+  'q3b' : bigint,
+}
 export type Result = { 'ok' : null } |
   { 'err' : string };
 export type Result_1 = { 'ok' : SubjectId } |
@@ -181,7 +197,7 @@ export interface _SERVICE {
   'getDepartments' : ActorMethod<[], Array<Department>>,
   'getFaculty' : ActorMethod<[], Array<Faculty>>,
   'getMarksEntries' : ActorMethod<
-    [SubjectId, MidType, string],
+    [SubjectId, MidType, [] | [DepartmentId], [] | [bigint], [] | [string]],
     Array<MarksEntry>
   >,
   'getMyProfile' : ActorMethod<[], [] | [UserProfile]>,

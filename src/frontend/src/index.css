@@ -118,6 +118,89 @@
   font-display: swap;
 }
 
+/* ── Print Styles ─────────────────────────────────────────────────────────── */
+@media print {
+  /* Hide everything except the printable marksheet */
+  body > * {
+    display: none !important;
+  }
+
+  /* Re-show the root and its ancestors */
+  body,
+  #root {
+    display: block !important;
+    background: white !important;
+    color: black !important;
+  }
+
+  /* Hide layout chrome — sidebar, header, footer, nav, buttons */
+  aside,
+  nav,
+  header,
+  footer,
+  [data-ocid="layout.sidebar"],
+  [data-ocid="layout.header"],
+  [data-ocid="layout.footer"],
+  .no-print {
+    display: none !important;
+  }
+
+  /* Show only the printable marksheet */
+  .printable-marksheet {
+    display: block !important;
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    background: white;
+    color: black;
+    z-index: 99999;
+    padding: 24px;
+    box-shadow: none;
+    border-radius: 0;
+  }
+
+  /* Force marksheet table styles for print */
+  .printable-marksheet * {
+    color: black !important;
+    background: white !important;
+    border-color: #555 !important;
+    box-shadow: none !important;
+    border-radius: 0 !important;
+    font-size: 11pt !important;
+  }
+
+  .printable-marksheet table {
+    border-collapse: collapse;
+    width: 100%;
+  }
+
+  .printable-marksheet th,
+  .printable-marksheet td {
+    border: 1px solid #555 !important;
+    padding: 6px 10px !important;
+  }
+
+  .printable-marksheet thead tr {
+    background: #e5e7eb !important;
+  }
+
+  .printable-marksheet thead tr th {
+    background: #e5e7eb !important;
+    font-weight: 700 !important;
+  }
+
+  .printable-marksheet .print-fail-row td {
+    background: #fee2e2 !important;
+    color: #991b1b !important;
+  }
+
+  @page {
+    size: A4 portrait;
+    margin: 16mm 12mm;
+  }
+}
+
 @layer utilities {
   .transition-smooth {
     transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
@@ -138,4 +221,12 @@
   .button-secondary {
     @apply border border-input bg-background text-foreground hover:bg-muted px-4 py-2 rounded-sm font-medium text-sm transition-smooth;
   }
+}
+
+.below-threshold-row {
+  @apply bg-red-50 border-l-4 border-l-red-400;
+}
+
+.below-threshold-row td {
+  @apply text-red-700;
 }
